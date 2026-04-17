@@ -1,0 +1,7 @@
+[submodule "external/random-track-generator"]
+	path = external/random-track-generator
+	url = git@github.com:florentin1304/random-track-generator.git
+
+[submodule "external/madrona"]
+	path = external/madrona
+	url = git@github.com:shacklettbp/madrona.git
