@@ -1,4 +1,4 @@
-"""Python wrapper around the Madrona racing simulator (C++ extension `_madrona_simple_example_cpp`)."""
+"""Python wrapper around the Madrona racing simulator (C++ extension `_madrona_fsae_tracks_cpp`)."""
 
 from __future__ import annotations
 
@@ -6,9 +6,16 @@ import os
 from typing import Any, Optional
 
 import torch
-from _madrona_simple_example_cpp import RacingSimulator, madrona
+import _madrona_fsae_tracks_cpp as _madrona_ext
 
-__all__ = ["RacingEnv"]
+RacingSimulator = _madrona_ext.RacingSimulator
+madrona = _madrona_ext.madrona
+# Exposed in bindings.cpp; absent on extension modules built before that change.
+cuda_sim_supported: bool = bool(
+    getattr(_madrona_ext, "cuda_sim_supported", False)
+)
+
+__all__ = ["RacingEnv", "cuda_sim_supported"]
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
@@ -46,6 +53,15 @@ class RacingEnv:
     ):
         self.num_worlds = num_worlds
         self.tracks_dir = os.path.realpath(tracks_dir)
+
+        if gpu_sim and not cuda_sim_supported:
+            raise RuntimeError(
+                "GPU simulation was requested (gpu_sim=True), but this "
+                "_madrona_fsae_tracks_cpp build has no CUDA simulator support "
+                "(rebuild after a git pull if you expect GPU). "
+                "Use CUDA Toolkit 12+ and rebuild so the Madrona MWGPU target is "
+                "enabled, or set gpu_sim=False for CPU simulation."
+            )
 
         self.sim = RacingSimulator(
             tracks_dir=self.tracks_dir,

@@ -65,6 +65,12 @@ target_link_libraries(madrona_simple_ex_mgr PRIVATE
 )
 
 if (TARGET madrona_mw_gpu)
+    # Must match ``mgr.cpp`` (ExecMode::CUDA) and the Python module: link-interface
+    # defs do not always reach ``mgr.cpp``; force the same macro the GPU stack uses.
+    target_compile_definitions(madrona_simple_ex_mgr PRIVATE
+        MADRONA_CUDA_SUPPORT=1
+    )
+
     madrona_build_compile_defns(
         OUT_TARGET
             madrona_simple_ex_gpu_srcs
@@ -86,15 +92,22 @@ target_compile_definitions(madrona_simple_ex_mgr PRIVATE
     -DDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../data/"
 )
 
-madrona_python_module(_madrona_simple_example_cpp
+madrona_python_module(_madrona_fsae_tracks_cpp
     bindings.cpp
 )
 
-target_include_directories(_madrona_simple_example_cpp PRIVATE
+target_include_directories(_madrona_fsae_tracks_cpp PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(_madrona_simple_example_cpp PRIVATE
+target_link_libraries(_madrona_fsae_tracks_cpp PRIVATE
     madrona_hdrs
     madrona_simple_ex_mgr
 )
+
+# Match Manager GPU path: bindings expose ``cuda_sim_supported`` when MWGPU is linked.
+if (TARGET madrona_mw_gpu)
+    target_compile_definitions(_madrona_fsae_tracks_cpp PRIVATE
+        MADRONA_CUDA_SUPPORT=1
+    )
+endif()

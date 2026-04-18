@@ -7,8 +7,14 @@ namespace nb = nanobind;
 
 namespace madsimple {
 
-NB_MODULE(_madrona_simple_example_cpp, m) {
+NB_MODULE(_madrona_fsae_tracks_cpp, m) {
     madrona::py::setupMadronaSubmodule(m);
+
+#ifdef MADRONA_CUDA_SUPPORT
+    m.attr("cuda_sim_supported") = true;
+#else
+    m.attr("cuda_sim_supported") = false;
+#endif
 
     nb::class_<Manager>(m, "RacingSimulator")
         .def("__init__", [](Manager *self,
