@@ -34,7 +34,7 @@ inline void addDoneStage(madrona::TaskGraphBuilder &builder,
 
     builder.addToGraph<madrona::ParallelForNode<Engine, aggregateDoneSystem,
         Reset, StepLimitReached, OutOfBounds,
-        Position, Velocity, Heading, CurStep, CenterlineProgressState, Done>>(
+        Position, Velocity, Heading, Action, CurStep, CenterlineProgressState, Done>>(
             { step_limit_node, oob_node });
 }
 

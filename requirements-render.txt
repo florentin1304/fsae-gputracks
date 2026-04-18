@@ -1,0 +1,4 @@
+# Optional: live top-down rendering (RacingEnv.start_render).
+# Pygame is recommended for speed; matplotlib is optional (backend="matplotlib").
+pygame>=2.5
+matplotlib>=3.7

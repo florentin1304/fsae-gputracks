@@ -5,18 +5,41 @@
 
 namespace madsimple {
 
+// Shared by spawn and episode reset (see dones/aggregate.hpp): ParallelFor systems
+// only get component refs, not an Entity, so they call this instead of resetAgent().
+inline void applySpawnPose(Position &pos,
+                             Velocity &vel,
+                             Heading &heading,
+                             Action &action,
+                             CurStep &episode_step,
+                             CenterlineProgressState &cl_progress,
+                             float startX,
+                             float startY,
+                             float startHeading)
+{
+    pos     = Position { startX, startY };
+    vel     = Velocity { 0.f, 0.f };
+    heading = Heading { startHeading };
+    action  = Action { 0.f, 0.f };
+    episode_step.step              = 0;
+    cl_progress.prev_closest_idx = -1;
+}
+
 inline void resetAgent(Engine &ctx,
                        madrona::Entity agent,
                        float startX,
                        float startY,
                        float startHeading)
 {
-    ctx.get<Position>(agent) = Position { startX, startY };
-    ctx.get<Velocity>(agent) = Velocity { 0.f, 0.f };
-    ctx.get<Heading>(agent)  = Heading  { startHeading };
-    ctx.get<Action>(agent)   = Action   { 0.f, 0.f };
-    ctx.get<CurStep>(agent).step = 0;
-    ctx.get<CenterlineProgressState>(agent).prev_closest_idx = -1;
+    applySpawnPose(ctx.get<Position>(agent),
+                   ctx.get<Velocity>(agent),
+                   ctx.get<Heading>(agent),
+                   ctx.get<Action>(agent),
+                   ctx.get<CurStep>(agent),
+                   ctx.get<CenterlineProgressState>(agent),
+                   startX,
+                   startY,
+                   startHeading);
 }
 
 inline void spawnWorldEntities(Engine &ctx,

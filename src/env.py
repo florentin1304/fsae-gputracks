@@ -1,7 +1,11 @@
 """Python wrapper around the Madrona racing simulator (C++ extension `_madrona_simple_example_cpp`)."""
 
-import os
+from __future__ import annotations
 
+import os
+from typing import Any, Optional
+
+import torch
 from _madrona_simple_example_cpp import RacingSimulator, madrona
 
 __all__ = ["RacingEnv"]
@@ -64,6 +68,121 @@ class RacingEnv:
         self.rewards = self.sim.reward_tensor().to_torch()  # [W, 1] float32
         self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
 
+        self._render_handle: Optional[Any] = None
+
     def step(self):
         """Advance all worlds by one timestep."""
         self.sim.step()
+
+    def start_render(
+        self,
+        world: int = 0,
+        *,
+        backend: str = "pygame",
+        fps: float = 30.0,
+        width: int = 880,
+        height: int = 880,
+        margin: int = 24,
+        window_title: str | None = None,
+    ) -> None:
+        """Show a live top-down view for **one** parallel world (no multi-view).
+
+        If ``num_worlds > 1``, the simulator still steps every environment; this
+        only displays **one** of them. The render thread reads **only** that
+        world's position and heading—other worlds are not sampled for drawing.
+
+        Drawing runs on a separate daemon thread at ``fps``; ``step()`` stays
+        on the hot path. Only the render thread pulls that world's state to CPU
+        (and syncs the GPU) at display rate.
+
+        Parameters
+        ----------
+        world
+            Index of the single world to show (``world % num_worlds``). Uses the
+            same track file as the sim for that index
+            (``world % num_track_folders`` under ``tracks_dir``).
+        backend
+            ``\"pygame\"`` (default, fastest) or ``\"matplotlib\"`` (closer to
+            the dashed centerline style in ``track.py``'s jpeg export, usually slower).
+        fps
+            Cap for redraws per second.
+        width, height
+            Window size in pixels.
+        margin
+            Screen margin in pixels (pygame backend).
+        window_title
+            Optional window title.
+        """
+        try:
+            from . import rendering
+        except ImportError:
+            import rendering
+
+        self.stop_render()
+        n = rendering.count_tracks(self.tracks_dir)
+        if n == 0:
+            raise RuntimeError(f"No track_* folders under {self.tracks_dir!r}")
+        widx = int(world) % max(1, int(self.num_worlds))
+        path = rendering.track_json_for_world(self.tracks_dir, widx, n)
+        track = rendering.load_track_arrays(path)
+        xmin, xmax, ymin, ymax = rendering.bounds_from_track(track)
+
+        def position_xy() -> tuple[float, float]:
+            # Render thread: force host copy (GPU / cross-thread safe).
+            p = self.positions[widx].detach()
+            if p.is_cuda:
+                torch.cuda.synchronize()
+                p = p.cpu()
+            v = p.numpy().reshape(-1)
+            return (float(v[0]), float(v[1]))
+
+        def heading_rad() -> float:
+            h = self.headings[widx, 0].detach()
+            if h.is_cuda:
+                torch.cuda.synchronize()
+                h = h.cpu()
+            return float(h.numpy().reshape(-1)[0])
+
+        title = window_title or f"fsae-gputracks — world {widx}"
+
+        self._render_handle = rendering.make_renderer(
+            backend,
+            positions_accessor=position_xy,
+            heading_accessor=heading_rad,
+            track=track,
+            xmin=xmin,
+            xmax=xmax,
+            ymin=ymin,
+            ymax=ymax,
+            width=width,
+            height=height,
+            margin=margin,
+            fps=fps,
+            title=title,
+        )
+        self._render_handle.start()
+
+    def wait_until_render_closed(self, timeout: float | None = None) -> bool:
+        """Block until the render window is closed or rendering is stopped.
+
+        Use this after stepping so the window stays open (the sim loop may finish
+        in milliseconds while the view keeps updating at ``fps``).
+
+        Returns True if the window closed or rendering stopped, False on timeout.
+        """
+        if self._render_handle is None:
+            return True
+        w = getattr(self._render_handle, "wait_until_closed", None)
+        if w is None:
+            return True
+        return w(timeout)
+
+    def stop_render(self) -> None:
+        """Stop the live view if ``start_render`` was used."""
+        if self._render_handle is not None:
+            self._render_handle.stop()
+            self._render_handle = None
+
+    def close(self) -> None:
+        """Release the render window and underlying simulator resources."""
+        self.stop_render()

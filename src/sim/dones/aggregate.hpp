@@ -2,6 +2,7 @@
 
 #include "types.hpp"
 #include "sim.hpp"
+#include "../pipeline/world_init.hpp"
 
 namespace madsimple {
 
@@ -12,6 +13,7 @@ inline void aggregateDoneSystem(Engine &ctx,
                                  Position &pos,
                                  Velocity &vel,
                                  Heading  &heading,
+                                 Action   &action,
                                  CurStep  &episode_step,
                                  CenterlineProgressState &cl_progress,
                                  Done     &done)
@@ -23,12 +25,9 @@ inline void aggregateDoneSystem(Engine &ctx,
 
     if (episode_done) {
         const Sim &sim = ctx.data();
-        done.episodeDone  = 1.f;
-        pos               = Position { sim.startX, sim.startY };
-        vel               = Velocity { 0.f, 0.f };
-        heading           = Heading  { sim.startHeading };
-        episode_step.step = 0;
-        cl_progress.prev_closest_idx = -1;
+        done.episodeDone = 1.f;
+        applySpawnPose(pos, vel, heading, action, episode_step, cl_progress,
+                       sim.startX, sim.startY, sim.startHeading);
     } else {
         done.episodeDone = 0.f;
         episode_step.step += 1;
