@@ -1,0 +1,114 @@
+#pragma once
+
+#include <madrona/components.hpp>
+
+#include "rewards/types.hpp"
+#include "dones/types.hpp"
+#include "observations/types.hpp"
+
+namespace madsimple {
+
+static constexpr int32_t kMaxRightCones = 500;
+static constexpr int32_t kMaxLeftCones  = 500;
+static constexpr int32_t kMaxCenterlinePoints = 10000;
+
+enum class ExportID : uint32_t {
+    Reset,
+    Action,
+    Position,  // [x, y]       float32[2]
+    Velocity,  // [vx, vy]     float32[2]
+    Heading,   // [angle]      float32[1]
+    EgoObservation,         // [6]  float32  px,py,vx,vy,heading,speed
+    FrontConesObservation,  // [10,4] float32  forward,lateral,dist,side
+    Reward,
+    Done,
+    NumExports,
+};
+
+// ---- Agent components -------------------------------------------------------
+
+struct Reset {
+    int32_t resetNow;
+};
+
+// Continuous actions: both values expected in [-1, 1]
+struct Action {
+    float steering;      // negative = left, positive = right
+    float acceleration;  // negative = brake/reverse, positive = accelerate
+};
+
+struct Position {
+    float x, y;
+};
+
+// Absolute velocity in map (world) coordinates
+struct Velocity {
+    float x, y;
+};
+
+// Car orientation in radians (0 = pointing in +x direction)
+struct Heading {
+    float angle;
+};
+
+struct CurStep {
+    uint32_t step;
+};
+
+// Closest centerline vertex index from the previous step (arc-length progress).
+struct CenterlineProgressState {
+    int32_t prev_closest_idx;  // -1 after spawn / reset until first reward tick
+};
+
+// ---- Map components ---------------------------------------------------------
+
+struct Cone {
+    float x, y;
+};
+
+struct RightCones {
+    Cone cones[kMaxRightCones];
+    int32_t count;
+};
+
+struct LeftCones {
+    Cone cones[kMaxLeftCones];
+    int32_t count;
+};
+
+struct CenterlinePoint {
+    float x, y;
+};
+
+struct Centerline {
+    CenterlinePoint points[kMaxCenterlinePoints];
+    int32_t count;
+};
+
+// ---- Archetypes -------------------------------------------------------------
+
+struct Agent : public madrona::Archetype<
+    Reset,
+    Action,
+    Position,
+    Velocity,
+    Heading,
+    Reward,
+    Done,
+    CurStep,
+    CenterlineProgressState,
+    ProgressReward,
+    BoundaryPenalty,
+    StepLimitReached,
+    OutOfBounds,
+    EgoObservation,
+    FrontConesObservation
+> {};
+
+struct Map : public madrona::Archetype<
+    RightCones,
+    LeftCones,
+    Centerline
+> {};
+
+}

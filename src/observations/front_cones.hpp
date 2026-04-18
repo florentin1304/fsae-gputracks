@@ -1,0 +1,80 @@
+#pragma once
+
+#include "types.hpp"
+#include "sim.hpp"
+#include "utils/top_k_smallest.hpp"
+
+#include <cmath>
+
+namespace madsimple {
+
+// Forward = along heading; lateral = to the left of forward (+ = cone is on the left side
+// of the velocity heading line in map space).
+inline void frontConesObservationSystem(Engine &ctx,
+                                         const Position &pos,
+                                         const Heading &heading,
+                                         FrontConesObservation &out)
+{
+    for (int32_t i = 0; i < kObsFrontConeCount; ++i) {
+        out.cones[i][0] = 0.f;
+        out.cones[i][1] = 0.f;
+        out.cones[i][2] = 0.f;
+        out.cones[i][3] = 0.f;
+    }
+
+    const Sim &sim = ctx.data();
+    const RightCones &rc = ctx.get<RightCones>(sim.mapEntity);
+    const LeftCones &lc = ctx.get<LeftCones>(sim.mapEntity);
+
+    const float c = cosf(heading.angle);
+    const float s = sinf(heading.angle);
+    // Unit forward (map frame).
+    const float fx = c;
+    const float fy = s;
+    // Unit left (perpendicular, 90° CCW from forward).
+    const float lx = -s;
+    const float ly = c;
+
+    // Payload for observation; ordering is by Euclidean distance only (below).
+    struct FrontConePayload {
+        float forward;
+        float lateral;
+        float side;  // -1 left boundary, +1 right (not used for ordering)
+    };
+
+    utils::TopKSmallest<FrontConePayload, kObsFrontConeCount> nearest;
+
+    auto consider = [&](const Cone *cones, int32_t count, float side) {
+        for (int32_t i = 0; i < count; ++i) {
+            float dx = cones[i].x - pos.x;
+            float dy = cones[i].y - pos.y;
+            // Ego forward = world offset projected onto heading (not world Δx).
+            float forward = dx * fx + dy * fy;
+            if (forward <= 1e-3f) {
+                continue;  // behind or abeam; skip
+            }
+            float lateral = dx * lx + dy * ly;
+            float dist    = sqrtf(dx * dx + dy * dy);
+            nearest.offer(FrontConePayload { forward, lateral, side }, dist);
+        }
+    };
+
+    consider(lc.cones, lc.count, -1.f);
+    consider(rc.cones, rc.count, 1.f);
+
+    if (nearest.empty()) {
+        return;
+    }
+
+    nearest.sort_by_key_ascending();
+
+    for (int32_t k = 0; k < nearest.size(); ++k) {
+        const FrontConePayload &p = nearest[k];
+        out.cones[k][0] = p.forward;
+        out.cones[k][1] = p.lateral;
+        out.cones[k][2] = nearest.sort_key(k);
+        out.cones[k][3] = p.side;
+    }
+}
+
+}

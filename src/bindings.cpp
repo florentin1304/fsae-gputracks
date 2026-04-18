@@ -1,0 +1,47 @@
+#include "mgr.hpp"
+
+#include <madrona/macros.hpp>
+#include <madrona/py/bindings.hpp>
+
+namespace nb = nanobind;
+
+namespace madsimple {
+
+NB_MODULE(_madrona_simple_example_cpp, m) {
+    madrona::py::setupMadronaSubmodule(m);
+
+    nb::class_<Manager>(m, "RacingSimulator")
+        .def("__init__", [](Manager *self,
+                            const char *tracks_dir,
+                            int64_t max_episode_length,
+                            madrona::py::PyExecMode exec_mode,
+                            int64_t num_worlds,
+                            int64_t gpu_id) {
+            new (self) Manager(Manager::Config {
+                .tracksDir = tracks_dir,
+                .maxEpisodeLength = (uint32_t)max_episode_length,
+                .execMode = exec_mode,
+                .numWorlds = (uint32_t)num_worlds,
+                .gpuID = (int)gpu_id,
+            });
+        },
+           nb::arg("tracks_dir"),
+           nb::arg("max_episode_length"),
+           nb::arg("exec_mode"),
+           nb::arg("num_worlds"),
+           nb::arg("gpu_id") = -1)
+        .def("step",             &Manager::step)
+        .def("reset_tensor",     &Manager::resetTensor)
+        .def("action_tensor",    &Manager::actionTensor)
+        .def("position_tensor",  &Manager::positionTensor)
+        .def("velocity_tensor",  &Manager::velocityTensor)
+        .def("heading_tensor",   &Manager::headingTensor)
+        .def("ego_observation_tensor", &Manager::egoObservationTensor)
+        .def("front_cones_observation_tensor",
+             &Manager::frontConesObservationTensor)
+        .def("reward_tensor",    &Manager::rewardTensor)
+        .def("done_tensor",      &Manager::doneTensor)
+    ;
+}
+
+}
