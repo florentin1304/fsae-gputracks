@@ -129,6 +129,7 @@ class RealtimeTrackRenderer:
         *,
         positions_accessor: Callable[[], tuple[float, float]],
         heading_accessor: Callable[[], float],
+        obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
         track: dict[str, np.ndarray],
         xmin: float,
         xmax: float,
@@ -142,6 +143,7 @@ class RealtimeTrackRenderer:
     ) -> None:
         self._pos = positions_accessor
         self._heading = heading_accessor
+        self._obs_cones = obs_cones_accessor
         self._xmin = xmin
         self._xmax = xmax
         self._ymin = ymin
@@ -256,6 +258,23 @@ class RealtimeTrackRenderer:
             )
             pygame.draw.circle(screen, c_ego, (cx, cy), cone_radius + 2)
 
+            if self._obs_cones is not None:
+                cones_world = self._obs_cones()
+                if cones_world is not None and len(cones_world) > 0:
+                    cones_scr = _world_to_screen(
+                        cones_world,
+                        self._xmin, self._xmax, self._ymin, self._ymax,
+                        self._w, self._h, self._margin,
+                    )
+                    hs = cone_radius + 3  # half-side of the highlight square
+                    for i in range(len(cones_scr)):
+                        px_c, py_c = int(cones_scr[i, 0]), int(cones_scr[i, 1])
+                        pygame.draw.rect(
+                            screen, (255, 255, 255),
+                            pygame.Rect(px_c - hs, py_c - hs, 2 * hs, 2 * hs),
+                            2,
+                        )
+
             pygame.display.flip()
             clock.tick(self._fps)
 
@@ -271,6 +290,7 @@ class MplTrackRenderer:
         *,
         positions_accessor: Callable[[], tuple[float, float]],
         heading_accessor: Callable[[], float],
+        obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
         track: dict[str, np.ndarray],
         xmin: float,
         xmax: float,
@@ -283,6 +303,7 @@ class MplTrackRenderer:
     ) -> None:
         self._pos = positions_accessor
         self._heading = heading_accessor
+        self._obs_cones = obs_cones_accessor
         self._track = track
         self._xmin = xmin
         self._xmax = xmax
@@ -353,6 +374,15 @@ class MplTrackRenderer:
 
         (ego_dot,) = ax.plot([0.0], [0.0], "o", c=_EGO, ms=6, zorder=5)
         (ego_arr,) = ax.plot([0.0, _EGO_HEAD_LEN], [0.0, 0.0], "-", c=_EGO, lw=2, zorder=5)
+        obs_scatter = ax.scatter(
+            [], [],
+            marker="s",
+            s=80,
+            facecolors="none",
+            edgecolors="white",
+            linewidths=1.5,
+            zorder=7,
+        )
 
         plt.ion()
         plt.show(block=False)
@@ -362,6 +392,13 @@ class MplTrackRenderer:
             th = self._heading()
             ego_dot.set_data([x], [y])
             ego_arr.set_data([x, x + _EGO_HEAD_LEN * math.cos(th)], [y, y + _EGO_HEAD_LEN * math.sin(th)])
+            if self._obs_cones is not None:
+                cones = self._obs_cones()
+                if cones is not None and len(cones) > 0:
+                    obs_scatter.set_offsets(cones)
+                    obs_scatter.set_visible(True)
+                else:
+                    obs_scatter.set_visible(False)
             fig.canvas.draw_idle()
             fig.canvas.flush_events()
             time.sleep(dt)
@@ -435,6 +472,16 @@ class FrameRenderer:
         (self._ego_arr,) = ax.plot(
             [0.0, _EGO_HEAD_LEN], [0.0, 0.0], "-", c=_EGO, lw=2, zorder=5
         )
+        # White hollow squares highlight the cones currently observed by the policy.
+        self._obs_scatter = ax.scatter(
+            [], [],
+            marker="s",
+            s=80,
+            facecolors="none",
+            edgecolors="white",
+            linewidths=1.5,
+            zorder=7,
+        )
 
         self._ax = ax
         self._fig = fig
@@ -443,9 +490,19 @@ class FrameRenderer:
         self._bg_cache = self._canvas.copy_from_bbox(fig.bbox)
 
     def render_frame(
-        self, pos_xy: tuple[float, float], heading_rad: float
+        self,
+        pos_xy: tuple[float, float],
+        heading_rad: float,
+        observed_cones: "np.ndarray | None" = None,
     ) -> np.ndarray:
-        """Draw ego at ``pos_xy`` / ``heading_rad`` and return an (H, W, 3) uint8 RGB array."""
+        """Draw ego and optionally highlight observed cones; return (H, W, 3) uint8 RGB.
+
+        Parameters
+        ----------
+        observed_cones
+            Nx2 float64 array of world-frame (x, y) positions of cones currently
+            visible to the policy.  Pass ``None`` or an empty array to show none.
+        """
         x, y = pos_xy
         th = heading_rad
 
@@ -455,9 +512,17 @@ class FrameRenderer:
             [y, y + _EGO_HEAD_LEN * math.sin(th)],
         )
 
+        if observed_cones is not None and len(observed_cones) > 0:
+            self._obs_scatter.set_offsets(observed_cones)
+            self._obs_scatter.set_visible(True)
+        else:
+            self._obs_scatter.set_visible(False)
+
         self._canvas.restore_region(self._bg_cache)
         self._ax.draw_artist(self._ego_dot)
         self._ax.draw_artist(self._ego_arr)
+        if self._obs_scatter.get_visible():
+            self._ax.draw_artist(self._obs_scatter)
         self._canvas.blit(self._fig.bbox)
 
         buf = np.frombuffer(self._canvas.buffer_rgba(), dtype=np.uint8)
@@ -474,6 +539,7 @@ def make_renderer(
     *,
     positions_accessor: Callable[[], tuple[float, float]],
     heading_accessor: Callable[[], float],
+    obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
     track: dict[str, np.ndarray],
     xmin: float,
     xmax: float,
@@ -490,6 +556,7 @@ def make_renderer(
         return RealtimeTrackRenderer(
             positions_accessor=positions_accessor,
             heading_accessor=heading_accessor,
+            obs_cones_accessor=obs_cones_accessor,
             track=track,
             xmin=xmin,
             xmax=xmax,
@@ -505,6 +572,7 @@ def make_renderer(
         return MplTrackRenderer(
             positions_accessor=positions_accessor,
             heading_accessor=heading_accessor,
+            obs_cones_accessor=obs_cones_accessor,
             track=track,
             xmin=xmin,
             xmax=xmax,

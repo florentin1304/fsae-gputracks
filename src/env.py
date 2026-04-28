@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from typing import Any, Optional
 
@@ -91,6 +92,47 @@ class RacingEnv:
         """Advance all worlds by one timestep."""
         self.sim.step()
 
+    def _observed_cone_world(self, widx: int):
+        """Return an Nx2 float64 array of observed-cone world positions for world *widx*.
+
+        Each cone in ``front_cones_obs[widx]`` encodes ``[forward, lateral, dist, side]``
+        in the ego frame (forward along heading, lateral positive = left).  Slots with
+        ``dist == 0`` are padding and are excluded.
+        """
+        import numpy as np
+
+        obs = self.front_cones_obs[widx].detach()
+        if obs.is_cuda:
+            torch.cuda.synchronize()
+            obs = obs.cpu()
+        obs_np = obs.numpy()  # [10, 4]
+
+        valid = obs_np[:, 2] > 0.0
+        if not valid.any():
+            return np.zeros((0, 2), dtype=np.float64)
+
+        fwd = obs_np[valid, 0]
+        lat = obs_np[valid, 1]
+
+        p = self.positions[widx].detach()
+        if p.is_cuda:
+            torch.cuda.synchronize()
+            p = p.cpu()
+        pv = p.numpy().reshape(-1)
+        px, py = float(pv[0]), float(pv[1])
+
+        h = self.headings[widx, 0].detach()
+        if h.is_cuda:
+            torch.cuda.synchronize()
+            h = h.cpu()
+        angle = float(h.numpy().reshape(-1)[0])
+
+        # fx=(cos,sin), lx=(-sin,cos)  →  world = pos + fwd*(cos,sin) + lat*(-sin,cos)
+        c, s = math.cos(angle), math.sin(angle)
+        world_x = px + fwd * c - lat * s
+        world_y = py + fwd * s + lat * c
+        return np.stack([world_x, world_y], axis=1).astype(np.float64)
+
     def render_frame(
         self,
         world: int = 0,
@@ -149,7 +191,8 @@ class RacingEnv:
             h = h.cpu()
         heading = float(h.numpy().reshape(-1)[0])
 
-        return renderer.render_frame(pos_xy, heading)
+        observed_cones = self._observed_cone_world(widx)
+        return renderer.render_frame(pos_xy, heading, observed_cones=observed_cones)
 
     def start_render(
         self,
@@ -220,12 +263,16 @@ class RacingEnv:
                 h = h.cpu()
             return float(h.numpy().reshape(-1)[0])
 
+        def obs_cones():
+            return self._observed_cone_world(widx)
+
         title = window_title or f"fsae-gputracks — world {widx}"
 
         self._render_handle = rendering.make_renderer(
             backend,
             positions_accessor=position_xy,
             heading_accessor=heading_rad,
+            obs_cones_accessor=obs_cones,
             track=track,
             xmin=xmin,
             xmax=xmax,

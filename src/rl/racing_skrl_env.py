@@ -179,7 +179,7 @@ class RacingSkrlTorchWrapper(Wrapper):
     def render(self, *args: Any, **kwargs: Any) -> "Any":
         """Return an offscreen ``(H, W, 3)`` uint8 RGB frame for world 0, or None on error."""
         try:
-            return self._env.render_frame(world=0)
+            return self._env.render_frame(world=2)
         except Exception:
             return None
 
