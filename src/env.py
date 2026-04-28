@@ -153,7 +153,9 @@ class RacingEnv:
         world
             Which parallel world to snapshot (wraps modulo ``num_worlds``).
         width, height
-            Output image size in pixels.
+            Output image size in pixels for the main map view. The returned frame
+            may be wider than ``width`` because the renderer allocates a dedicated
+            right-side ego panel (no overlay on the map).
         """
         try:
             from . import rendering

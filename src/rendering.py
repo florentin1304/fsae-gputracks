@@ -31,6 +31,13 @@ _CENTERLINE = "#ffffff"
 _EGO = "#f2994a"
 _EGO_HEAD_LEN = 3.0  # meters, same arrow length as track.py preview
 
+# --- Ego footprint (meters) --------------------------------------------------
+# The simulator state is referenced at the rear axle (see kinematic bicycle model).
+# Use an approximate FSAE-sized footprint for visualization.
+_EGO_LENGTH_M = 2.80  # bumper-to-bumper
+_EGO_WIDTH_M = 1.50
+_EGO_REAR_OVERHANG_M = 0.55  # rear-axle to rear bumper
+
 # --- Ego inset (bottom-right picture-in-picture) --------------------------------
 _BG_RGB = (0x0B, 0x1B, 0x2B)         # matches _BG hex
 _INSET_ZOOM_M = 15.0                  # half-width (meters) of world shown in the inset
@@ -40,6 +47,44 @@ _INSET_BORDER_COLOR = (180, 180, 180) # light-grey border around inset
 _INSET_BORDER_W = 2                   # border thickness (pixels)
 _INSET_CONE_SQ_HALF = 7              # half-side of cone highlight square in inset pixels
 _INSET_CONE_SQ_THICK = 2             # cone highlight border thickness (pixels)
+
+# FrameRenderer: allocate a dedicated right-side ego panel (no overlap with map).
+_EGO_PANEL_WIDTH_FRAC_OF_H = 0.40  # panel_width = this * output_height
+
+
+def _ego_rect_world(
+    x: float,
+    y: float,
+    theta: float,
+    *,
+    length_m: float = _EGO_LENGTH_M,
+    width_m: float = _EGO_WIDTH_M,
+    rear_overhang_m: float = _EGO_REAR_OVERHANG_M,
+) -> np.ndarray:
+    """Return 4x2 world corners of the ego rectangle (rear-axle referenced).
+
+    Corner order is clockwise starting from front-left (for drawing a polygon).
+    """
+    # Rear axle reference point; rectangle center is shifted forward by:
+    #   center_offset = (length/2 - rear_overhang)
+    center_offset = 0.5 * length_m - rear_overhang_m
+    c, s = math.cos(theta), math.sin(theta)
+    cx = x + center_offset * c
+    cy = y + center_offset * s
+
+    hx, hy = 0.5 * length_m * c, 0.5 * length_m * s           # forward half-length
+    wx, wy = 0.5 * width_m * -s, 0.5 * width_m * c            # left half-width (90° CCW)
+
+    # front-left, front-right, rear-right, rear-left
+    return np.array(
+        [
+            [cx + hx + wx, cy + hy + wy],
+            [cx + hx - wx, cy + hy - wy],
+            [cx - hx - wx, cy - hy - wy],
+            [cx - hx + wx, cy - hy + wy],
+        ],
+        dtype=np.float64,
+    )
 
 
 def _draw_hollow_square(
@@ -267,11 +312,10 @@ class RealtimeTrackRenderer:
             )
             cx, cy = int(scr[0, 0]), int(scr[0, 1])
 
-            # Heading arrow in world space, then map tip to screen (preserves angle visually with y-flip).
-            hx = x + _EGO_HEAD_LEN * math.cos(theta)
-            hy = y + _EGO_HEAD_LEN * math.sin(theta)
-            scr_h = _world_to_screen(
-                np.array([[hx, hy]], dtype=np.float64),
+            # Ego footprint (rotated rectangle) in world space → screen polygon.
+            ego_poly_w = _ego_rect_world(x, y, theta)
+            ego_poly_s = _world_to_screen(
+                ego_poly_w,
                 self._xmin,
                 self._xmax,
                 self._ymin,
@@ -280,14 +324,38 @@ class RealtimeTrackRenderer:
                 self._h,
                 self._margin,
             )
-            pygame.draw.line(
-                screen,
-                c_ego,
-                (cx, cy),
-                (int(scr_h[0, 0]), int(scr_h[0, 1])),
-                max(2, cone_radius),
+            pts = [(int(ego_poly_s[i, 0]), int(ego_poly_s[i, 1])) for i in range(len(ego_poly_s))]
+            pygame.draw.polygon(screen, c_ego, pts, 0)
+
+            # Heading arrow: line + triangular head, in screen space.
+            tip_w = np.array([[x + _EGO_HEAD_LEN * math.cos(theta), y + _EGO_HEAD_LEN * math.sin(theta)]], dtype=np.float64)
+            tip_s = _world_to_screen(
+                tip_w,
+                self._xmin,
+                self._xmax,
+                self._ymin,
+                self._ymax,
+                self._w,
+                self._h,
+                self._margin,
             )
-            pygame.draw.circle(screen, c_ego, (cx, cy), cone_radius + 2)
+            tx, ty = int(tip_s[0, 0]), int(tip_s[0, 1])
+            pygame.draw.line(screen, (255, 255, 255), (cx, cy), (tx, ty), max(2, cone_radius))
+            # Arrowhead triangle
+            vx, vy = tx - cx, ty - cy
+            vlen = math.hypot(vx, vy)
+            if vlen > 1e-6:
+                ux, uy = vx / vlen, vy / vlen
+                # perpendicular
+                px, py = -uy, ux
+                head_len = max(10, 3 * cone_radius)
+                head_w = max(6, 2 * cone_radius)
+                bx = tx - int(round(head_len * ux))
+                by = ty - int(round(head_len * uy))
+                p1 = (tx, ty)
+                p2 = (bx + int(round(head_w * px)), by + int(round(head_w * py)))
+                p3 = (bx - int(round(head_w * px)), by - int(round(head_w * py)))
+                pygame.draw.polygon(screen, (255, 255, 255), [p1, p2, p3], 0)
 
             if self._obs_cones is not None:
                 cones_world = self._obs_cones()
@@ -370,6 +438,8 @@ class MplTrackRenderer:
 
         matplotlib.use("TkAgg")
         import matplotlib.pyplot as plt
+        from matplotlib.patches import Polygon
+        from matplotlib.patches import FancyArrowPatch
 
         fig, ax = plt.subplots(figsize=self._figsize, dpi=100)
 
@@ -403,8 +473,18 @@ class MplTrackRenderer:
         ax.set_xlim(self._xmin, self._xmax)
         ax.set_ylim(self._ymin, self._ymax)
 
-        (ego_dot,) = ax.plot([0.0], [0.0], "o", c=_EGO, ms=6, zorder=5)
-        (ego_arr,) = ax.plot([0.0, _EGO_HEAD_LEN], [0.0, 0.0], "-", c=_EGO, lw=2, zorder=5)
+        ego_poly = Polygon(_ego_rect_world(0.0, 0.0, 0.0), closed=True, facecolor=_EGO, edgecolor="none", zorder=6)
+        ax.add_patch(ego_poly)
+        ego_arrow = FancyArrowPatch(
+            (0.0, 0.0),
+            (_EGO_HEAD_LEN, 0.0),
+            arrowstyle="-|>",
+            mutation_scale=12,
+            lw=2.0,
+            color="white",
+            zorder=7,
+        )
+        ax.add_patch(ego_arrow)
         obs_scatter = ax.scatter(
             [], [],
             marker="s",
@@ -421,8 +501,11 @@ class MplTrackRenderer:
         while not self._stop.is_set():
             x, y = self._pos()
             th = self._heading()
-            ego_dot.set_data([x], [y])
-            ego_arr.set_data([x, x + _EGO_HEAD_LEN * math.cos(th)], [y, y + _EGO_HEAD_LEN * math.sin(th)])
+            ego_poly.set_xy(_ego_rect_world(x, y, th))
+            ego_arrow.set_positions(
+                (x, y),
+                (x + _EGO_HEAD_LEN * math.cos(th), y + _EGO_HEAD_LEN * math.sin(th)),
+            )
             if self._obs_cones is not None:
                 cones = self._obs_cones()
                 if cones is not None and len(cones) > 0:
@@ -463,48 +546,96 @@ class FrameRenderer:
     ) -> None:
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
+        from matplotlib.patches import Polygon
+        from matplotlib.patches import FancyArrowPatch
 
-        self._width = width
-        self._height = height
+        panel_w = max(1, int(round(height * _EGO_PANEL_WIDTH_FRAC_OF_H)))
+        self._map_width = int(width)
+        self._panel_width = int(panel_w)
+        self._width = int(width + panel_w)
+        self._height = int(height)
         self._xmin, self._xmax = xmin, xmax
         self._ymin, self._ymax = ymin, ymax
 
         dpi = 100
-        fig = Figure(figsize=(width / dpi, height / dpi), dpi=dpi, facecolor=_BG)
+        fig = Figure(figsize=(self._width / dpi, self._height / dpi), dpi=dpi, facecolor=_BG)
         self._canvas = FigureCanvasAgg(fig)
-        ax = fig.add_axes([0, 0, 1, 1])
-        ax.set_facecolor(_BG)
-        ax.set_aspect("equal", adjustable="box")
-        ax.set_xlim(xmin, xmax)
-        ax.set_ylim(ymin, ymax)
-        ax.axis("off")
+        map_frac = self._map_width / float(self._width)
+        ax_map = fig.add_axes([0, 0, map_frac, 1])
+        ax_map.set_facecolor(_BG)
+        ax_map.set_aspect("equal", adjustable="box")
+        ax_map.set_xlim(xmin, xmax)
+        ax_map.set_ylim(ymin, ymax)
+        ax_map.axis("off")
+
+        ax_ego = fig.add_axes([map_frac, 0, 1 - map_frac, 1])
+        ax_ego.set_facecolor(_BG)
+        ax_ego.set_aspect("equal", adjustable="box")
+        ax_ego.axis("off")
 
         if "cones_left" in track:
-            ax.scatter(
+            ax_map.scatter(
                 track["cones_left"][:, 0],
                 track["cones_left"][:, 1],
                 s=8,
                 c=_CONE_LEFT,
                 zorder=2,
             )
+            ax_ego.scatter(
+                track["cones_left"][:, 0],
+                track["cones_left"][:, 1],
+                s=10,
+                c=_CONE_LEFT,
+                zorder=2,
+            )
         if "cones_right" in track:
-            ax.scatter(
+            ax_map.scatter(
                 track["cones_right"][:, 0],
                 track["cones_right"][:, 1],
                 s=8,
                 c=_CONE_RIGHT,
                 zorder=2,
             )
+            ax_ego.scatter(
+                track["cones_right"][:, 0],
+                track["cones_right"][:, 1],
+                s=10,
+                c=_CONE_RIGHT,
+                zorder=2,
+            )
         if "centerline" in track:
             cl = track["centerline"]
-            ax.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.9, zorder=1)
+            ax_map.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.9, zorder=1)
+            ax_ego.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.65, zorder=1)
 
-        (self._ego_dot,) = ax.plot([0.0], [0.0], "o", c=_EGO, ms=6, zorder=5)
-        (self._ego_arr,) = ax.plot(
-            [0.0, _EGO_HEAD_LEN], [0.0, 0.0], "-", c=_EGO, lw=2, zorder=5
+        self._ego_poly_map = Polygon(_ego_rect_world(0.0, 0.0, 0.0), closed=True, facecolor=_EGO, edgecolor="none", zorder=6)
+        ax_map.add_patch(self._ego_poly_map)
+        self._ego_arrow_map = FancyArrowPatch(
+            (0.0, 0.0),
+            (_EGO_HEAD_LEN, 0.0),
+            arrowstyle="-|>",
+            mutation_scale=12,
+            lw=2.0,
+            color="white",
+            zorder=7,
         )
-        # White hollow squares highlight the cones currently observed by the policy.
-        self._obs_scatter = ax.scatter(
+        ax_map.add_patch(self._ego_arrow_map)
+
+        self._ego_poly_panel = Polygon(_ego_rect_world(0.0, 0.0, 0.0), closed=True, facecolor=_EGO, edgecolor="none", zorder=6)
+        ax_ego.add_patch(self._ego_poly_panel)
+        self._ego_arrow_panel = FancyArrowPatch(
+            (0.0, 0.0),
+            (_EGO_HEAD_LEN, 0.0),
+            arrowstyle="-|>",
+            mutation_scale=14,
+            lw=2.0,
+            color="white",
+            zorder=7,
+        )
+        ax_ego.add_patch(self._ego_arrow_panel)
+
+        # White hollow squares highlight the cones currently observed by the policy (panel only).
+        self._obs_scatter_panel = ax_ego.scatter(
             [], [],
             marker="s",
             s=80,
@@ -514,11 +645,9 @@ class FrameRenderer:
             zorder=7,
         )
 
-        self._ax = ax
+        self._ax_map = ax_map
+        self._ax_ego = ax_ego
         self._fig = fig
-
-        self._canvas.draw()
-        self._bg_cache = self._canvas.copy_from_bbox(fig.bbox)
 
     def render_frame(
         self,
@@ -537,99 +666,31 @@ class FrameRenderer:
         x, y = pos_xy
         th = heading_rad
 
-        self._ego_dot.set_data([x], [y])
-        self._ego_arr.set_data(
-            [x, x + _EGO_HEAD_LEN * math.cos(th)],
-            [y, y + _EGO_HEAD_LEN * math.sin(th)],
-        )
+        poly = _ego_rect_world(x, y, th)
+        tip = (x + _EGO_HEAD_LEN * math.cos(th), y + _EGO_HEAD_LEN * math.sin(th))
 
-        # Observed cones are shown only in the ego inset, not on the main map.
-        self._obs_scatter.set_visible(False)
+        self._ego_poly_map.set_xy(poly)
+        self._ego_arrow_map.set_positions((x, y), tip)
 
-        self._canvas.restore_region(self._bg_cache)
-        self._ax.draw_artist(self._ego_dot)
-        self._ax.draw_artist(self._ego_arr)
-        self._canvas.blit(self._fig.bbox)
+        self._ego_poly_panel.set_xy(poly)
+        self._ego_arrow_panel.set_positions((x, y), tip)
+
+        # High-res ego panel: always centered on the ego, no crop/upscale.
+        z = float(_INSET_ZOOM_M)
+        self._ax_ego.set_xlim(x - z, x + z)
+        self._ax_ego.set_ylim(y - z, y + z)
+
+        if observed_cones is not None and len(observed_cones) > 0:
+            self._obs_scatter_panel.set_offsets(observed_cones.reshape(-1, 2))
+            self._obs_scatter_panel.set_visible(True)
+        else:
+            self._obs_scatter_panel.set_visible(False)
+
+        # Full redraw: the right panel view window moves each frame.
+        self._canvas.draw()
 
         buf = np.frombuffer(self._canvas.buffer_rgba(), dtype=np.uint8)
         frame = buf.reshape(self._height, self._width, 4)[:, :, :3].copy()
-
-        frame = self._composite_ego_inset(frame, x, y, th, observed_cones)
-        return frame
-
-    def _composite_ego_inset(
-        self,
-        frame: np.ndarray,
-        x: float,
-        y: float,
-        th: float,
-        observed_cones: "np.ndarray | None",
-    ) -> np.ndarray:
-        """Crop a zoomed region around the ego and composite it into the bottom-right."""
-        # --- ego position in display (matplotlib) coords (origin bottom-left) ---
-        ego_disp = self._ax.transData.transform(np.array([[x, y]]))
-        sx = float(ego_disp[0, 0])
-        sy = self._height - float(ego_disp[0, 1])  # flip to top-left origin
-
-        # --- crop half-size in pixels from the desired world-space zoom radius ---
-        tip_disp = self._ax.transData.transform(np.array([[x + _INSET_ZOOM_M, y]]))
-        crop_half = max(20, int(round(abs(float(tip_disp[0, 0]) - sx))))
-
-        # --- source crop region from main frame (may extend outside bounds) ---
-        cx0 = int(round(sx)) - crop_half
-        cy0 = int(round(sy)) - crop_half
-        cx1 = cx0 + 2 * crop_half
-        cy1 = cy0 + 2 * crop_half
-
-        # Clamp to image, track padding for out-of-bounds fill
-        pad_l = max(0, -cx0)
-        pad_t = max(0, -cy0)
-        cx0c = max(0, cx0)
-        cy0c = max(0, cy0)
-        cx1c = min(self._width, cx1)
-        cy1c = min(self._height, cy1)
-        crop_w = cx1c - cx0c
-        crop_h = cy1c - cy0c
-
-        crop_side = 2 * crop_half
-        crop = np.empty((crop_side, crop_side, 3), dtype=np.uint8)
-        crop[:] = _BG_RGB
-        if crop_w > 0 and crop_h > 0:
-            crop[pad_t : pad_t + crop_h, pad_l : pad_l + crop_w] = frame[cy0c:cy1c, cx0c:cx1c]
-
-        # --- nearest-neighbour upscale to inset_size × inset_size ---
-        inset_size = int(min(self._width, self._height) * _INSET_SIZE_FRAC)
-        scale = inset_size / crop_side
-        idx = (np.arange(inset_size) / scale).astype(int).clip(0, crop_side - 1)
-        inset = crop[np.ix_(idx, idx)]  # (inset_size, inset_size, 3)
-
-        # --- draw observed cone highlight squares on the inset ---
-        if observed_cones is not None and len(observed_cones) > 0:
-            cone_disp = self._ax.transData.transform(observed_cones.reshape(-1, 2))
-            cone_sx_arr = cone_disp[:, 0]
-            cone_sy_arr = self._height - cone_disp[:, 1]
-            for i in range(len(cone_sx_arr)):
-                # Position in the (unscaled) crop array
-                crop_cx = cone_sx_arr[i] - sx + crop_half
-                crop_cy = cone_sy_arr[i] - sy + crop_half
-                # Scale to inset pixels
-                inset_cx = int(round(crop_cx * scale))
-                inset_cy = int(round(crop_cy * scale))
-                _draw_hollow_square(
-                    inset, inset_cx, inset_cy,
-                    _INSET_CONE_SQ_HALF, (255, 255, 255), _INSET_CONE_SQ_THICK,
-                )
-
-        # --- border around the inset ---
-        bw = _INSET_BORDER_W
-        p = _INSET_PADDING
-        r0 = self._height - p - inset_size
-        r1 = self._height - p
-        c0 = self._width - p - inset_size
-        c1 = self._width - p
-        frame[r0 - bw : r1 + bw, c0 - bw : c1 + bw] = _INSET_BORDER_COLOR
-        frame[r0:r1, c0:c1] = inset
-
         return frame
 
     def close(self) -> None:
