@@ -31,6 +31,37 @@ _CENTERLINE = "#ffffff"
 _EGO = "#f2994a"
 _EGO_HEAD_LEN = 3.0  # meters, same arrow length as track.py preview
 
+# --- Ego inset (bottom-right picture-in-picture) --------------------------------
+_BG_RGB = (0x0B, 0x1B, 0x2B)         # matches _BG hex
+_INSET_ZOOM_M = 15.0                  # half-width (meters) of world shown in the inset
+_INSET_SIZE_FRAC = 0.28               # inset side = this fraction of min(frame_w, frame_h)
+_INSET_PADDING = 12                   # pixels between inset edge and frame edge
+_INSET_BORDER_COLOR = (180, 180, 180) # light-grey border around inset
+_INSET_BORDER_W = 2                   # border thickness (pixels)
+_INSET_CONE_SQ_HALF = 7              # half-side of cone highlight square in inset pixels
+_INSET_CONE_SQ_THICK = 2             # cone highlight border thickness (pixels)
+
+
+def _draw_hollow_square(
+    img: np.ndarray,
+    cx: int,
+    cy: int,
+    half: int,
+    color: tuple,
+    thickness: int = 2,
+) -> None:
+    """Draw a hollow square border in-place on a (H, W, 3) uint8 numpy image."""
+    h, w = img.shape[:2]
+    x0 = max(0, cx - half)
+    x1 = min(w, cx + half + 1)
+    y0 = max(0, cy - half)
+    y1 = min(h, cy + half + 1)
+    t = thickness
+    img[y0 : min(h, y0 + t), x0:x1] = color           # top edge
+    img[max(0, y1 - t) : y1, x0:x1] = color           # bottom edge
+    img[y0:y1, x0 : min(w, x0 + t)] = color           # left edge
+    img[y0:y1, max(0, x1 - t) : x1] = color           # right edge
+
 
 def count_tracks(tracks_dir: str) -> int:
     n = 0
@@ -512,21 +543,94 @@ class FrameRenderer:
             [y, y + _EGO_HEAD_LEN * math.sin(th)],
         )
 
-        if observed_cones is not None and len(observed_cones) > 0:
-            self._obs_scatter.set_offsets(observed_cones)
-            self._obs_scatter.set_visible(True)
-        else:
-            self._obs_scatter.set_visible(False)
+        # Observed cones are shown only in the ego inset, not on the main map.
+        self._obs_scatter.set_visible(False)
 
         self._canvas.restore_region(self._bg_cache)
         self._ax.draw_artist(self._ego_dot)
         self._ax.draw_artist(self._ego_arr)
-        if self._obs_scatter.get_visible():
-            self._ax.draw_artist(self._obs_scatter)
         self._canvas.blit(self._fig.bbox)
 
         buf = np.frombuffer(self._canvas.buffer_rgba(), dtype=np.uint8)
-        return buf.reshape(self._height, self._width, 4)[:, :, :3].copy()
+        frame = buf.reshape(self._height, self._width, 4)[:, :, :3].copy()
+
+        frame = self._composite_ego_inset(frame, x, y, th, observed_cones)
+        return frame
+
+    def _composite_ego_inset(
+        self,
+        frame: np.ndarray,
+        x: float,
+        y: float,
+        th: float,
+        observed_cones: "np.ndarray | None",
+    ) -> np.ndarray:
+        """Crop a zoomed region around the ego and composite it into the bottom-right."""
+        # --- ego position in display (matplotlib) coords (origin bottom-left) ---
+        ego_disp = self._ax.transData.transform(np.array([[x, y]]))
+        sx = float(ego_disp[0, 0])
+        sy = self._height - float(ego_disp[0, 1])  # flip to top-left origin
+
+        # --- crop half-size in pixels from the desired world-space zoom radius ---
+        tip_disp = self._ax.transData.transform(np.array([[x + _INSET_ZOOM_M, y]]))
+        crop_half = max(20, int(round(abs(float(tip_disp[0, 0]) - sx))))
+
+        # --- source crop region from main frame (may extend outside bounds) ---
+        cx0 = int(round(sx)) - crop_half
+        cy0 = int(round(sy)) - crop_half
+        cx1 = cx0 + 2 * crop_half
+        cy1 = cy0 + 2 * crop_half
+
+        # Clamp to image, track padding for out-of-bounds fill
+        pad_l = max(0, -cx0)
+        pad_t = max(0, -cy0)
+        cx0c = max(0, cx0)
+        cy0c = max(0, cy0)
+        cx1c = min(self._width, cx1)
+        cy1c = min(self._height, cy1)
+        crop_w = cx1c - cx0c
+        crop_h = cy1c - cy0c
+
+        crop_side = 2 * crop_half
+        crop = np.empty((crop_side, crop_side, 3), dtype=np.uint8)
+        crop[:] = _BG_RGB
+        if crop_w > 0 and crop_h > 0:
+            crop[pad_t : pad_t + crop_h, pad_l : pad_l + crop_w] = frame[cy0c:cy1c, cx0c:cx1c]
+
+        # --- nearest-neighbour upscale to inset_size × inset_size ---
+        inset_size = int(min(self._width, self._height) * _INSET_SIZE_FRAC)
+        scale = inset_size / crop_side
+        idx = (np.arange(inset_size) / scale).astype(int).clip(0, crop_side - 1)
+        inset = crop[np.ix_(idx, idx)]  # (inset_size, inset_size, 3)
+
+        # --- draw observed cone highlight squares on the inset ---
+        if observed_cones is not None and len(observed_cones) > 0:
+            cone_disp = self._ax.transData.transform(observed_cones.reshape(-1, 2))
+            cone_sx_arr = cone_disp[:, 0]
+            cone_sy_arr = self._height - cone_disp[:, 1]
+            for i in range(len(cone_sx_arr)):
+                # Position in the (unscaled) crop array
+                crop_cx = cone_sx_arr[i] - sx + crop_half
+                crop_cy = cone_sy_arr[i] - sy + crop_half
+                # Scale to inset pixels
+                inset_cx = int(round(crop_cx * scale))
+                inset_cy = int(round(crop_cy * scale))
+                _draw_hollow_square(
+                    inset, inset_cx, inset_cy,
+                    _INSET_CONE_SQ_HALF, (255, 255, 255), _INSET_CONE_SQ_THICK,
+                )
+
+        # --- border around the inset ---
+        bw = _INSET_BORDER_W
+        p = _INSET_PADDING
+        r0 = self._height - p - inset_size
+        r1 = self._height - p
+        c0 = self._width - p - inset_size
+        c1 = self._width - p
+        frame[r0 - bw : r1 + bw, c0 - bw : c1 + bw] = _INSET_BORDER_COLOR
+        frame[r0:r1, c0:c1] = inset
+
+        return frame
 
     def close(self) -> None:
         from matplotlib.pyplot import close as _mpl_close
