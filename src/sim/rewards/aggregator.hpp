@@ -28,11 +28,11 @@ inline madrona::TaskGraphNodeID addRewardStage(
 {
     auto progress_node = builder.addToGraph<
         madrona::ParallelForNode<Engine, progressRewardSystem,
-            Position, CenterlineProgressState, ProgressReward>>({ move_node });
+            Position, Velocity, CenterlineProgressState, ProgressReward>>({ move_node });
 
     auto boundary_node = builder.addToGraph<
         madrona::ParallelForNode<Engine, boundaryPenaltySystem,
-            Position, BoundaryPenalty>>({ move_node });
+            OutOfBounds, BoundaryPenalty>>({ move_node });
 
     return builder.addToGraph<
         madrona::ParallelForNode<Engine, aggregateRewardSystem,

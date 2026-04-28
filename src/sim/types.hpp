@@ -5,6 +5,7 @@
 #include "rewards/types.hpp"
 #include "dones/types.hpp"
 #include "observations/types.hpp"
+#include "state/types.hpp"
 
 namespace madsimple {
 

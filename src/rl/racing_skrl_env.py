@@ -98,12 +98,10 @@ class RacingMadronaTorchEnv:
         self._race.actions.copy_(actions)
         self._race.step()
 
-        obs = self._obs_tensor()
-        rewards = self._race.rewards[:, 0].detach().unsqueeze(-1).float()
-        terminated = (self._race.dones[:, 0] > 0.5).detach().unsqueeze(-1)
-        truncated = torch.zeros(
-            self.num_envs, 1, dtype=torch.bool, device=terminated.device
-        )
+        obs = self._obs_tensor().clone()    
+        rewards = self._race.rewards[:, 0].detach().unsqueeze(-1).float().clone()
+        terminated = (self._race.dones[:, 0] > 0.5).detach().unsqueeze(-1).clone()
+        truncated = torch.zeros(self.num_envs, 1, dtype=torch.bool, device=terminated.device).clone()
         return obs, rewards, terminated, truncated, {}
 
     def render_frame(self, world: int = 0, width: int = 640, height: int = 640):  # -> np.ndarray (H, W, 3) uint8

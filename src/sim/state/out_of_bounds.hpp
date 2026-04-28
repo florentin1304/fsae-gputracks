@@ -18,13 +18,13 @@ class Engine;
  * larger: the drivable strip is the *annulus* between them (outer minus inner).
  *
  * Steps:
- *  1) Compute each polygon’s area (shoelace). The larger outline is treated
+ *  1) Compute each polygon's area (shoelace). The larger outline is treated
  *     as the *outer* boundary (it encloses the strip plus the region inside the
  *     smaller outline). The smaller outline is the *inner* boundary.
  *  2) Test the agent position with pointInPolygon2D for both polylines.
  *  3) In bounds (not OOB) iff the point is inside the outer polygon and
  *     outside the inner:  in_outer && !in_inner.
- *     That matches “in the corridor” for nested simple curves.
+ *     That matches "in the corridor" for nested simple curves.
  *  4) If the two areas are nearly equal (degenerate / ambiguous which is
  *     outer), we cannot label outer vs inner reliably; we fall back to
  *     XOR(in_left, in_right), which matches the annulus rule when one polygon

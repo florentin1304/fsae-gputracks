@@ -37,7 +37,7 @@ inline void stepBicycleModel(Action   &action,
     // Update speed from acceleration command (clamped to [-1, 1]).
     float accel_cmd = fminf(1.f, fmaxf(-1.f, action.acceleration));
     speed += accel_cmd * p.maxAccel * p.dt;
-    speed  = fminf(p.maxSpeed, fmaxf(-p.maxSpeed, speed));
+    speed  = fminf(p.maxSpeed, fmaxf(-0.f, speed));
 
     // Update heading from steering command (clamped to [-1, 1]).
     float steer_cmd = fminf(1.f, fmaxf(-1.f, action.steering));

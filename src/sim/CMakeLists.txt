@@ -1,14 +1,16 @@
 set(SIMULATOR_SRCS
     types.hpp map/map.hpp sim.hpp sim.cpp
     kinematics/bicycle_model.hpp
-    movement/movement.hpp
+    state/types.hpp
+    state/movement.hpp
+    state/out_of_bounds.hpp
+    state/aggregator.hpp
     rewards/types.hpp
     rewards/progress.hpp
     rewards/boundary.hpp
     rewards/aggregate.hpp
     dones/types.hpp
     dones/step_limit.hpp
-    dones/out_of_bounds.hpp
     dones/aggregate.hpp
     utils/top_k_smallest.hpp
     utils/centerline_arc.hpp
@@ -18,7 +20,6 @@ set(SIMULATOR_SRCS
     observations/front_cones.hpp
     observations/aggregator.hpp
     map/aggregator.hpp
-    movement/aggregator.hpp
     rewards/aggregator.hpp
     dones/aggregator.hpp
     pipeline/core.hpp

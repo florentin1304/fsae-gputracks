@@ -1,6 +1,6 @@
 #pragma once
 
-#include "types.hpp"
+#include "sim.hpp"
 #include "kinematics/bicycle_model.hpp"
 
 namespace madsimple {

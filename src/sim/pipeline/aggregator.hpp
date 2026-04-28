@@ -4,7 +4,7 @@
 #include "world_init.hpp"
 #include "dones/aggregator.hpp"
 #include "map/aggregator.hpp"
-#include "movement/aggregator.hpp"
+#include "state/aggregator.hpp"
 #include "observations/aggregator.hpp"
 #include "rewards/aggregator.hpp"
 
@@ -20,7 +20,7 @@ namespace madsimple {
 
         registerCoreAgentTypes(registry);
         registerMapTypes(registry);
-        registerMovementTypes(registry);
+        registerStateTypes(registry);
         registerRewardTypes(registry);
         registerDoneTypes(registry);
         registerObservationTypes(registry);
@@ -29,7 +29,7 @@ namespace madsimple {
         registry.registerArchetype<Map>();
 
         exportCoreTensors(registry);
-        exportMovementTensors(registry);
+        exportStateTensors(registry);
         exportRewardTensors(registry);
         exportDoneTensors(registry);
         exportObservationTensors(registry);
@@ -37,9 +37,9 @@ namespace madsimple {
 
     inline void setupStepTaskGraph(madrona::TaskGraphBuilder &builder)
     {
-        madrona::TaskGraphNodeID move_node = addMovementStage(builder);
-        addObservationStage(builder, move_node);
-        madrona::TaskGraphNodeID reward_node = addRewardStage(builder, move_node);
+        madrona::TaskGraphNodeID state_node = addStateStage(builder);
+        addObservationStage(builder, state_node);
+        madrona::TaskGraphNodeID reward_node = addRewardStage(builder, state_node);
         addDoneStage(builder, reward_node);
     }
 
