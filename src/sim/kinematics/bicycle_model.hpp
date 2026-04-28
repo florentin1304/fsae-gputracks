@@ -38,6 +38,10 @@ struct BicycleModelParams {
     float maxAccel      = 5.0f;   // m/s² per unit of normalised acceleration action
     float maxSteerAngle = 0.52f;  // rad (~30°), maximum front wheel steering angle
 
+    // If true, use a no-slip kinematic bicycle (v = 0, yaw rate from geometry).
+    // This disables "drifting" / sideslip by construction.
+    bool noSlipKinematic = true;
+
     // --- Longitudinal resistance ------------------------------------------------
     // Longitudinal resistive acceleration model:
     //   a_resist(v) = cRoll + cDrag * v²
@@ -80,7 +84,7 @@ struct BicycleModelParams {
     float corneringStiffRear  = 24000.0f;
 
     // Tire-road friction used to saturate lateral forces and to limit combined grip.
-    float frictionMu = 2.0f;   // TUNABLE W/O DATA // unitless (higher => more available grip)
+    float frictionMu = 3.0f;   // TUNABLE W/O DATA // unitless (higher => more available grip)
     float gravity    = 9.81f;  // m/s²
 
     // Optional aero downforce approximation:
@@ -138,6 +142,19 @@ inline void stepBicycleModel(Action          &action,
                               BicycleModelState &model_state,
                               const BicycleModelParams &p = kDefaultBicycleParams)
 {
+    // Defensive sanitization: if the host-side action buffer (or any persisted
+    // model state) contains NaNs/Infs at episode boundaries, clamp-to-range logic
+    // will not recover (fmin/fmax propagate NaNs). Treat non-finite values as 0.
+    if (!std::isfinite(action.steering))      action.steering = 0.f;
+    if (!std::isfinite(action.acceleration))  action.acceleration = 0.f;
+    if (!std::isfinite(model_state.steer_angle))         model_state.steer_angle = 0.f;
+    if (!std::isfinite(model_state.longitudinal_accel))  model_state.longitudinal_accel = 0.f;
+    if (!std::isfinite(model_state.lateral_velocity))    model_state.lateral_velocity = 0.f;
+    if (!std::isfinite(vel.x)) vel.x = 0.f;
+    if (!std::isfinite(vel.y)) vel.y = 0.f;
+    if (!std::isfinite(heading.angle)) heading.angle = 0.f;
+    if (!std::isfinite(ang_vel.yaw_rate)) ang_vel.yaw_rate = 0.f;
+
     float theta = heading.angle;
 
     // World->body velocity (u forward, v lateral).
@@ -183,30 +200,53 @@ inline void stepBicycleModel(Action          &action,
     const float g  = fmaxf(0.f, p.gravity);
     const float g_eff = g + fmaxf(0.f, p.downforceCoeff) * u * u;
 
-    // Static normal loads (simple distribution between axles).
-    const float Fz_f = m * g_eff * (lr / (lf + lr));
-    const float Fz_r = m * g_eff * (lf / (lf + lr));
-    const float Fy_f_max = mu * Fz_f;
-    const float Fy_r_max = mu * Fz_r;
+    const float L = lf + lr;
+    const float amax = mu * g_eff;
 
-    const float u_eps = fmaxf(0.5f, u);
-    const float r = ang_vel.yaw_rate;
-    const float alpha_f = atanf((v + lf * r) / u_eps) - delta;
-    const float alpha_r = atanf((v - lr * r) / u_eps);
+    float ay = 0.f;
+    float r = ang_vel.yaw_rate;
 
-    float Fy_f = -p.corneringStiffFront * alpha_f;
-    float Fy_r = -p.corneringStiffRear  * alpha_r;
-    Fy_f = fminf(Fy_f_max, fmaxf(-Fy_f_max, Fy_f));
-    Fy_r = fminf(Fy_r_max, fmaxf(-Fy_r_max, Fy_r));
+    if (p.noSlipKinematic) {
+        // No sideslip: v is forced to 0 and yaw rate is purely geometric.
+        // This removes drift caused by lateral velocity dynamics.
+        v = 0.f;
+        r = (L > 1e-6f) ? (u / L) * tanf(delta) : 0.f;
+        ay = u * r;
+        ang_vel.yaw_rate = r;
+        theta += r * p.dt;
+    } else {
+        // Static normal loads (simple distribution between axles).
+        const float Fz_f = m * g_eff * (lr / L);
+        const float Fz_r = m * g_eff * (lf / L);
+        const float Fy_f_max = mu * Fz_f;
+        const float Fy_r_max = mu * Fz_r;
 
-    // Lateral acceleration from tire forces (body frame).
-    const float ay = (Fy_f * cosf(delta) + Fy_r) / m;
+        const float u_eps = fmaxf(0.5f, u);
+        r = ang_vel.yaw_rate;
+        const float alpha_f = atanf((v + lf * r) / u_eps) - delta;
+        const float alpha_r = atanf((v - lr * r) / u_eps);
+
+        float Fy_f = -p.corneringStiffFront * alpha_f;
+        float Fy_r = -p.corneringStiffRear  * alpha_r;
+        Fy_f = fminf(Fy_f_max, fmaxf(-Fy_f_max, Fy_f));
+        Fy_r = fminf(Fy_r_max, fmaxf(-Fy_r_max, Fy_r));
+
+        // Lateral acceleration from tire forces (body frame).
+        ay = (Fy_f * cosf(delta) + Fy_r) / m;
+
+        // Integrate lateral velocity and yaw rate (dynamic bicycle).
+        const float v_dot = ay - r * u;
+        const float r_dot = (lf * Fy_f * cosf(delta) - lr * Fy_r) / Iz;
+
+        v += v_dot * p.dt;
+        ang_vel.yaw_rate = r + r_dot * p.dt;
+        theta += ang_vel.yaw_rate * p.dt;
+    }
 
     // Simple combined-grip approximation:
     // Limit the commanded longitudinal acceleration so that ax² + ay² <= (μ g_eff)².
     float accel_cmd = fminf(1.f, fmaxf(-1.f, action.acceleration));
     float accel_target = accel_cmd * p.maxAccel;
-    const float amax = mu * g_eff;
     const float ax_limit = sqrtf(fmaxf(0.f, amax * amax - ay * ay));
     accel_target = fminf(ax_limit, fmaxf(-ax_limit, accel_target));
 
@@ -224,14 +264,6 @@ inline void stepBicycleModel(Action          &action,
     if (da >  max_da) model_state.longitudinal_accel += max_da;
     else if (da < -max_da) model_state.longitudinal_accel -= max_da;
     else model_state.longitudinal_accel = accel_filtered;
-
-    // Integrate lateral velocity and yaw rate (dynamic bicycle).
-    const float v_dot = ay - r * u;
-    const float r_dot = (lf * Fy_f * cosf(delta) - lr * Fy_r) / Iz;
-
-    v += v_dot * p.dt;
-    ang_vel.yaw_rate = r + r_dot * p.dt;
-    theta += ang_vel.yaw_rate * p.dt;
 
     // Longitudinal dynamics: integrate speed from (actuated accel - resistance).
     const float resist = fmaxf(0.f, p.cRoll) + fmaxf(0.f, p.cDrag) * u * u;

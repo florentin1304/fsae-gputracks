@@ -32,6 +32,7 @@ def main() -> None:
 
     from skrl.agents.torch.ppo import PPO
     from skrl.memories.torch import RandomMemory
+    from skrl.resources.schedulers.torch import KLAdaptiveLR
     from skrl.trainers.torch import SequentialTrainer
     from skrl.utils import set_seed
     from skrl.utils.model_instantiators.torch import deterministic_model, gaussian_model
@@ -57,6 +58,16 @@ def main() -> None:
     parser.add_argument("--max-episode-length", type=int, default=600)
     parser.add_argument("--gpu-sim", action="store_true")
     parser.add_argument("--gpu-id", type=int, default=0)
+    # PPO KL / learning-rate scheduling
+    parser.add_argument(
+        "--kl-threshold",
+        type=float,
+        default=0.02,
+        help=(
+            "KL divergence threshold used for PPO early stopping and "
+            "KLAdaptiveLR learning-rate scheduling."
+        ),
+    )
     # Video recording
     parser.add_argument(
         "--record-video",
@@ -75,19 +86,19 @@ def main() -> None:
     parser.add_argument(
         "--record-every",
         type=int,
-        default=500,
+        default=2500,
         help="Record a clip every N env.step() calls (default: 500).",
     )
     parser.add_argument(
         "--record-length",
         type=int,
-        default=100,
+        default=500,
         help="Number of frames per clip (default: 100).",
     )
     parser.add_argument(
         "--record-fps",
         type=int,
-        default=15,
+        default=20,
         help="Frames-per-second of recorded video (default: 15).",
     )
     args = parser.parse_args()
@@ -162,6 +173,14 @@ def main() -> None:
         "discount_factor": 0.99,
         "gae_lambda": 0.95,
         "learning_rate": 1e-5,
+        # Early stop PPO update epochs if the policy moves too far
+        # "kl_threshold": args.kl_threshold,
+        # Adapt learning rate based on observed KL divergence
+        # "learning_rate_scheduler": KLAdaptiveLR,
+        # "learning_rate_scheduler_kwargs": {
+        #     "kl_threshold": args.kl_threshold,
+        #     "lr_factor": 1.01,
+        # },
         "random_timesteps": 0,
         "learning_starts": 0,
         "grad_norm_clip": 0.5,
