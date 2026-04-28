@@ -2,7 +2,7 @@
 
 #include "movement.hpp"
 #include "out_of_bounds.hpp"
-#include "sim.hpp"
+#include "../sim.hpp"
 #include <madrona/registry.hpp>
 #include <madrona/taskgraph_builder.hpp>
 

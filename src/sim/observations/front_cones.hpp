@@ -1,8 +1,8 @@
 #pragma once
 
-#include "types.hpp"
-#include "sim.hpp"
-#include "utils/top_k_smallest.hpp"
+#include "../types.hpp"
+#include "../sim.hpp"
+#include "../utils/top_k_smallest.hpp"
 
 #include <cmath>
 

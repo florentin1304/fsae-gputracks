@@ -1,9 +1,9 @@
 #pragma once
 
-#include "sim.hpp"
-#include "types.hpp"
-#include "utils/centerline_arc.hpp"
-#include "kinematics/bicycle_model.hpp"
+#include "../sim.hpp"
+#include "../types.hpp"
+#include "../utils/centerline_arc.hpp"
+#include "../kinematics/bicycle_model.hpp"
 
 namespace madsimple {
 

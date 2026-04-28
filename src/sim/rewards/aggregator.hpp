@@ -3,7 +3,7 @@
 #include "aggregate.hpp"
 #include "boundary.hpp"
 #include "progress.hpp"
-#include "sim.hpp"
+#include "../sim.hpp"
 #include <madrona/registry.hpp>
 #include <madrona/taskgraph_builder.hpp>
 

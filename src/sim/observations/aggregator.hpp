@@ -3,7 +3,7 @@
 #include "ego.hpp"
 #include "front_cones.hpp"
 #include "centerline.hpp"
-#include "sim.hpp"
+#include "../sim.hpp"
 
 #include <madrona/registry.hpp>
 #include <madrona/taskgraph_builder.hpp>

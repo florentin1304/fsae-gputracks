@@ -54,7 +54,7 @@ def main() -> None:
         default="",
         help="Track data directory (default: repo data/tracks).",
     )
-    parser.add_argument("--max-episode-length", type=int, default=60)
+    parser.add_argument("--max-episode-length", type=int, default=600)
     parser.add_argument("--gpu-sim", action="store_true")
     parser.add_argument("--gpu-id", type=int, default=0)
     # Video recording
@@ -156,9 +156,9 @@ def main() -> None:
     }
 
     cfg = {
-        "rollouts": 128,
-        "learning_epochs": 4,
-        "mini_batches": 2,
+        "rollouts": 16,
+        "learning_epochs": 1,
+        "mini_batches": 16,
         "discount_factor": 0.99,
         "gae_lambda": 0.95,
         "learning_rate": 1e-5,

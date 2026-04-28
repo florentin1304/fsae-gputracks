@@ -1,7 +1,7 @@
 #pragma once
 
-#include "sim.hpp"
-#include "map/aggregator.hpp"
+#include "../sim.hpp"
+#include "../map/aggregator.hpp"
 
 namespace madsimple {
 

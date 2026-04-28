@@ -1,7 +1,7 @@
 #pragma once
 
 #include "map.hpp"
-#include "sim.hpp"
+#include "../sim.hpp"
 #include <madrona/registry.hpp>
 
 #include <cstring>

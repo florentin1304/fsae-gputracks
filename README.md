@@ -83,6 +83,16 @@ python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4
 
 Add `--gpu-sim` to run Madrona on CUDA (policy/value networks use the same device as the sim tensors).
 
+### Generating random tracks
+
+The random track generator lives in the `external/random-track-generator` submodule. Make it importable like a normal library once (installs a `.pth` file into your user site-packages), then generate a dataset:
+
+```bash
+pip install -r requirements-tracks.txt
+python3 scripts/install_random_track_generator.py
+python3 scripts/generate_tracks.py --n-tracks 1000
+```
+
 ### Notes
 
 - Configuration uses Madrona’s **bundled Clang + libc++** by default, not the system `g++`.

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "types.hpp"
-#include "sim.hpp"
+#include "../types.hpp"
+#include "../sim.hpp"
 #include "../pipeline/world_init.hpp"
 
 namespace madsimple {

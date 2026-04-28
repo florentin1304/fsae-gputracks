@@ -1,7 +1,7 @@
 #pragma once
 
-#include "types.hpp"
-#include "state/types.hpp"
+#include "../types.hpp"
+#include "../state/types.hpp"
 
 namespace madsimple {
 

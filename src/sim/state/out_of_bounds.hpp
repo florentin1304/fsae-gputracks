@@ -1,8 +1,8 @@
 #pragma once
 
-#include "sim.hpp"
-#include "types.hpp"
-#include "utils/point_in_polygon.hpp"
+#include "../sim.hpp"
+#include "../types.hpp"
+#include "../utils/point_in_polygon.hpp"
 
 #include <cmath>
 

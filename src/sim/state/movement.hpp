@@ -1,7 +1,7 @@
 #pragma once
 
-#include "sim.hpp"
-#include "kinematics/bicycle_model.hpp"
+#include "../sim.hpp"
+#include "../kinematics/bicycle_model.hpp"
 
 namespace madsimple {
 

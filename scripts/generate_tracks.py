@@ -53,6 +53,8 @@ def generate_one(args: tuple) -> tuple:
             folder = Path(tracks_dir) / f"track_{i:06d}"
             folder.mkdir(parents=True, exist_ok=True)
             track.save(folder, SimType.TRACK)
+            if track.centerline is None:
+                continue
             n_cl    = len(track.centerline)
             length  = n_cl * 0.1                           # centerline at 0.1 m steps
             n_cones = len(track.cones_left) + len(track.cones_right)
@@ -131,7 +133,7 @@ def main() -> None:
     args = parse_args()
     output_dir: Path = args.output_dir
     n_tracks: int    = args.n_tracks
-    weights          = _parse_weights(args.presets)
+    weights: dict[str, float] = _parse_weights(args.presets)
 
     if output_dir.exists():
         print(f"Clearing existing tracks in {output_dir} …")
@@ -142,7 +144,7 @@ def main() -> None:
     # any rounding remainder to the largest-weight preset.
     counts  = {k: int(n_tracks * w) for k, w in weights.items()}
     deficit = n_tracks - sum(counts.values())
-    largest = max(weights, key=weights.get)
+    largest = max(weights, key=lambda k: weights[k])
     counts[largest] += deficit
 
     preset_list: list[str] = []
