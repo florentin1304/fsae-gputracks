@@ -31,7 +31,7 @@ inline void addObservationStage(madrona::TaskGraphBuilder &builder,
                                  madrona::TaskGraphNodeID move_node)
 {
     builder.addToGraph<madrona::ParallelForNode<Engine, egoObservationSystem,
-        Velocity, Action, AngularVelocity, EgoObservation>>({ move_node });
+        Velocity, BicycleModelState, AngularVelocity, EgoObservation>>({ move_node });
 
     builder.addToGraph<madrona::ParallelForNode<Engine, frontConesObservationSystem,
         Position, Heading, FrontConesObservation>>({ move_node });

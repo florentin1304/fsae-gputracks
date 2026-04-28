@@ -5,7 +5,7 @@
 namespace madsimple {
 
 // Number of nearest in-front cones exposed in observations.
-static constexpr int32_t kObsFrontConeCount = 10;
+static constexpr int32_t kObsFrontConeCount = 15;
 
 // Number of upcoming centerline points exposed in observations.
 // At ~0.1 m centerline spacing this covers the next ~5 m of the track.

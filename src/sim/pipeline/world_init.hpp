@@ -10,7 +10,9 @@ namespace madsimple {
 inline void applySpawnPose(Position &pos,
                              Velocity &vel,
                              Heading &heading,
+                             AngularVelocity &ang_vel,
                              Action &action,
+                             BicycleModelState &model_state,
                              CurStep &episode_step,
                              CenterlineProgressState &cl_progress,
                              float startX,
@@ -20,7 +22,9 @@ inline void applySpawnPose(Position &pos,
     pos     = Position { startX, startY };
     vel     = Velocity { 0.f, 0.f };
     heading = Heading { startHeading };
+    ang_vel = AngularVelocity { 0.f };
     action  = Action { 0.f, 0.f };
+    model_state = BicycleModelState { 0.f, 0.f, 0.f };
     episode_step.step              = 0;
     cl_progress.prev_closest_idx = -1;
 }
@@ -34,7 +38,9 @@ inline void resetAgent(Engine &ctx,
     applySpawnPose(ctx.get<Position>(agent),
                    ctx.get<Velocity>(agent),
                    ctx.get<Heading>(agent),
+                   ctx.get<AngularVelocity>(agent),
                    ctx.get<Action>(agent),
+                   ctx.get<BicycleModelState>(agent),
                    ctx.get<CurStep>(agent),
                    ctx.get<CenterlineProgressState>(agent),
                    startX,

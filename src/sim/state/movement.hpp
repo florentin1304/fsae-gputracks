@@ -12,9 +12,10 @@ inline void movementSystem(Engine &,
                             Position        &pos,
                             Velocity        &vel,
                             Heading         &heading,
-                            AngularVelocity &ang_vel)
+                            AngularVelocity &ang_vel,
+                            BicycleModelState &model_state)
 {
-    kinematics::stepBicycleModel(action, pos, vel, heading, ang_vel);
+    kinematics::stepBicycleModel(action, pos, vel, heading, ang_vel, model_state);
 }
 
 }

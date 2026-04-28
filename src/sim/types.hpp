@@ -58,6 +58,21 @@ struct AngularVelocity {
     float yaw_rate;
 };
 
+// Persistent state for the kinematic bicycle model actuator filters.
+// This is kept as an ECS component so steering/accel realism can be added
+// without changing the rest of the simulation state representation.
+struct BicycleModelState {
+    // Actual applied front wheel steering angle in radians (after lag/rate limit).
+    float steer_angle;
+
+    // Actual applied longitudinal acceleration in m/s² (after lag/jerk limit).
+    float longitudinal_accel;
+
+    // Body-frame lateral velocity v in m/s.
+    // Used by the dynamic bicycle model (lateral dynamics + yaw inertia).
+    float lateral_velocity;
+};
+
 struct CurStep {
     uint32_t step;
 };
@@ -101,6 +116,7 @@ struct Agent : public madrona::Archetype<
     Velocity,
     Heading,
     AngularVelocity,
+    BicycleModelState,
     Reward,
     Done,
     CurStep,

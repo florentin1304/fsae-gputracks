@@ -40,7 +40,7 @@ _EGO_REAR_OVERHANG_M = 0.55  # rear-axle to rear bumper
 
 # --- Ego inset (bottom-right picture-in-picture) --------------------------------
 _BG_RGB = (0x0B, 0x1B, 0x2B)         # matches _BG hex
-_INSET_ZOOM_M = 15.0                  # half-width (meters) of world shown in the inset
+_INSET_ZOOM_M = 20.0                  # half-width (meters) of world shown in the inset
 _INSET_SIZE_FRAC = 0.28               # inset side = this fraction of min(frame_w, frame_h)
 _INSET_PADDING = 12                   # pixels between inset edge and frame edge
 _INSET_BORDER_COLOR = (180, 180, 180) # light-grey border around inset

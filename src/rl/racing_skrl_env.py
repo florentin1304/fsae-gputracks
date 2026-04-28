@@ -15,8 +15,8 @@ from env import RacingEnv
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
-# ego_obs [4] + front_cones_obs [10, 4] + centerline_obs [50, 2]  (all flattened)
-OBS_DIM = 4 + 10 * 4 + 50 * 2
+# ego_obs [4] + front_cones_obs [15, 4] + centerline_obs [50, 2]  (all flattened)
+OBS_DIM = 4 + 15 * 4 + 50 * 2
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
