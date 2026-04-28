@@ -15,8 +15,8 @@ from env import RacingEnv
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
-# ego_obs [6] + front_cones_obs [10, 4] flattened
-OBS_DIM = 6 + 10 * 4
+# ego_obs [4] + front_cones_obs [10, 4] + centerline_obs [50, 2]  (all flattened)
+OBS_DIM = 4 + 10 * 4 + 50 * 2
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
@@ -73,7 +73,8 @@ class RacingMadronaTorchEnv:
     def _obs_tensor(self) -> torch.Tensor:
         ego = self._race.ego_obs
         fc = self._race.front_cones_obs.reshape(self.num_envs, -1)
-        return torch.cat([ego, fc], dim=-1).detach()
+        cl = self._race.centerline_obs.reshape(self.num_envs, -1)
+        return torch.cat([ego, fc, cl], dim=-1).detach()
 
     def reset(
         self,

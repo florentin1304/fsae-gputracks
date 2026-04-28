@@ -14,6 +14,7 @@ inline void registerStateTypes(madrona::ECSRegistry &registry)
     registry.registerComponent<Position>();
     registry.registerComponent<Velocity>();
     registry.registerComponent<Heading>();
+    registry.registerComponent<AngularVelocity>();
     registry.registerComponent<OutOfBounds>();
 }
 
@@ -28,7 +29,7 @@ inline void exportStateTensors(madrona::ECSRegistry &registry)
 inline madrona::TaskGraphNodeID addStateStage(madrona::TaskGraphBuilder &builder)
 {
     auto move_node = builder.addToGraph<madrona::ParallelForNode<Engine, movementSystem,
-        Action, Position, Velocity, Heading>>({});
+        Action, Position, Velocity, Heading, AngularVelocity>>({});
 
     return builder.addToGraph<madrona::ParallelForNode<Engine, outOfBoundsSystem,
         Position, OutOfBounds>>({ move_node });

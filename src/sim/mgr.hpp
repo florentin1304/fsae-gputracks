@@ -36,10 +36,12 @@ public:
     MGR_EXPORT madrona::py::Tensor positionTensor() const;   // [W, 2]  float32
     MGR_EXPORT madrona::py::Tensor velocityTensor() const;   // [W, 2]  float32
     MGR_EXPORT madrona::py::Tensor headingTensor() const;    // [W, 1]  float32
-    // [W, 6]  px, py, vx, vy, heading, speed
+    // [W, 4]  speed, acceleration, steering, yaw_rate
     MGR_EXPORT madrona::py::Tensor egoObservationTensor() const;
     // [W, 10, 4]  per cone: forward, lateral, distance, side (-1 left, +1 right)
     MGR_EXPORT madrona::py::Tensor frontConesObservationTensor() const;
+    // [W, 50, 2]  next 50 centerline points in ego frame: forward, lateral
+    MGR_EXPORT madrona::py::Tensor centerlineObservationTensor() const;
     MGR_EXPORT madrona::py::Tensor rewardTensor() const;     // [W, 1]  float32
     MGR_EXPORT madrona::py::Tensor doneTensor() const;       // [W, 1]  float32
 

@@ -54,7 +54,7 @@ def main() -> None:
         default="",
         help="Track data directory (default: repo data/tracks).",
     )
-    parser.add_argument("--max-episode-length", type=int, default=600)
+    parser.add_argument("--max-episode-length", type=int, default=60)
     parser.add_argument("--gpu-sim", action="store_true")
     parser.add_argument("--gpu-id", type=int, default=0)
     # Video recording
@@ -129,12 +129,13 @@ def main() -> None:
             action_space=env.action_space,
             device=device,
             clip_actions=True,
+            initial_log_std=-2.12,
             network=[
                 {
                     "name": "net",
                     "input": "observations",
                     "layers": [256, 256, 2],
-                    "activations": ["relu", "relu", ""],
+                    "activations": ["tanh", "tanh", "tanh"],
                 },
             ],
         ),
@@ -148,7 +149,7 @@ def main() -> None:
                     "name": "net",
                     "input": "observations",
                     "layers": [256, 256, 1],
-                    "activations": ["relu", "relu", ""],
+                    "activations": ["tanh", "tanh", ""],
                 },
             ],
         ),
@@ -160,7 +161,7 @@ def main() -> None:
         "mini_batches": 2,
         "discount_factor": 0.99,
         "gae_lambda": 0.95,
-        "learning_rate": 3e-4,
+        "learning_rate": 1e-5,
         "random_timesteps": 0,
         "learning_starts": 0,
         "grad_norm_clip": 0.5,

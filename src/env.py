@@ -78,10 +78,13 @@ class RacingEnv:
         self.positions = self.sim.position_tensor().to_torch()  # [W, 2] float32
         self.velocities = self.sim.velocity_tensor().to_torch()  # [W, 2] float32
         self.headings = self.sim.heading_tensor().to_torch()  # [W, 1] float32
-        self.ego_obs = self.sim.ego_observation_tensor().to_torch()  # [W, 6]
+        self.ego_obs = self.sim.ego_observation_tensor().to_torch()  # [W, 4]  speed, acceleration, steering, yaw_rate
         self.front_cones_obs = (
             self.sim.front_cones_observation_tensor().to_torch()
         )  # [W, 10, 4]  forward, lateral, distance, side
+        self.centerline_obs = (
+            self.sim.centerline_observation_tensor().to_torch()
+        )  # [W, 50, 2]  forward, lateral  (next 50 centerline pts in ego frame)
         self.rewards = self.sim.reward_tensor().to_torch()  # [W, 1] float32
         self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
 

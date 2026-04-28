@@ -261,7 +261,7 @@ Tensor Manager::headingTensor() const
 Tensor Manager::egoObservationTensor() const
 {
     return impl_->exportTensor(ExportID::EgoObservation, TensorElementType::Float32,
-                               {impl_->cfg.numWorlds, 6});
+                               {impl_->cfg.numWorlds, 4});
 }
 
 Tensor Manager::frontConesObservationTensor() const
@@ -269,6 +269,13 @@ Tensor Manager::frontConesObservationTensor() const
     return impl_->exportTensor(ExportID::FrontConesObservation,
                                TensorElementType::Float32,
                                {impl_->cfg.numWorlds, kObsFrontConeCount, 4});
+}
+
+Tensor Manager::centerlineObservationTensor() const
+{
+    return impl_->exportTensor(ExportID::CenterlineObservation,
+                               TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, kObsCenterlinePoints, 2});
 }
 
 Tensor Manager::rewardTensor() const

@@ -9,18 +9,15 @@ namespace madsimple {
 class Engine;
 
 inline void egoObservationSystem(Engine &,
-                                    const Position &pos,
-                                    const Velocity &vel,
-                                    const Heading &heading,
-                                    EgoObservation &out)
+                                    const Velocity        &vel,
+                                    const Action          &action,
+                                    const AngularVelocity &ang_vel,
+                                    EgoObservation        &out)
 {
-    out.px = pos.x;
-    out.py = pos.y;
-    out.vx = vel.x;
-    out.vy = vel.y;
-    out.heading = heading.angle;
-    out.speed =
-        sqrtf(vel.x * vel.x + vel.y * vel.y);
+    out.speed        = sqrtf(vel.x * vel.x + vel.y * vel.y);
+    out.acceleration = action.acceleration;
+    out.steering     = action.steering;
+    out.yaw_rate     = ang_vel.yaw_rate;
 }
 
 }

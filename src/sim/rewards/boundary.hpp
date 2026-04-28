@@ -11,7 +11,7 @@ inline void boundaryPenaltySystem(Engine &,
                                    const OutOfBounds &oob,
                                    BoundaryPenalty &out)
 {
-    out.r = oob.v ? -0.0001f : 0.f;
+    out.r = oob.v ? -1.0f : 0.f;
 }
 
 }

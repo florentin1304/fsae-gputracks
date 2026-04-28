@@ -45,6 +45,8 @@ NB_MODULE(_madrona_fsae_tracks_cpp, m) {
         .def("ego_observation_tensor", &Manager::egoObservationTensor)
         .def("front_cones_observation_tensor",
              &Manager::frontConesObservationTensor)
+        .def("centerline_observation_tensor",
+             &Manager::centerlineObservationTensor)
         .def("reward_tensor",    &Manager::rewardTensor)
         .def("done_tensor",      &Manager::doneTensor)
     ;

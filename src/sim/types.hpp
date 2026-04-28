@@ -19,8 +19,9 @@ enum class ExportID : uint32_t {
     Position,  // [x, y]       float32[2]
     Velocity,  // [vx, vy]     float32[2]
     Heading,   // [angle]      float32[1]
-    EgoObservation,         // [6]  float32  px,py,vx,vy,heading,speed
+    EgoObservation,         // [4]  float32  speed, acceleration, steering, yaw_rate
     FrontConesObservation,  // [10,4] float32  forward,lateral,dist,side
+    CenterlineObservation,  // [50,2] float32  forward,lateral  (next 50 centerline pts)
     Reward,
     Done,
     NumExports,
@@ -50,6 +51,11 @@ struct Velocity {
 // Car orientation in radians (0 = pointing in +x direction)
 struct Heading {
     float angle;
+};
+
+// Yaw rate in rad/s (positive = turning left / CCW).
+struct AngularVelocity {
+    float yaw_rate;
 };
 
 struct CurStep {
@@ -94,6 +100,7 @@ struct Agent : public madrona::Archetype<
     Position,
     Velocity,
     Heading,
+    AngularVelocity,
     Reward,
     Done,
     CurStep,
@@ -103,7 +110,8 @@ struct Agent : public madrona::Archetype<
     StepLimitReached,
     OutOfBounds,
     EgoObservation,
-    FrontConesObservation
+    FrontConesObservation,
+    CenterlineObservation
 > {};
 
 struct Map : public madrona::Archetype<

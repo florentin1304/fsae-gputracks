@@ -43,8 +43,8 @@ inline void progressRewardSystem(Engine &ctx,
         return;
     }
 
-    out.r = fmaxf(0.f, (vel.x * tx + vel.y * ty) / tlen
-            * kinematics::kDefaultBicycleParams.dt);
+    out.r = (vel.x * tx + vel.y * ty) / tlen
+            * kinematics::kDefaultBicycleParams.dt;
 }
 
 }
