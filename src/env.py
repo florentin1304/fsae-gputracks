@@ -85,10 +85,71 @@ class RacingEnv:
         self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
 
         self._render_handle: Optional[Any] = None
+        self._frame_renderers: dict = {}
 
     def step(self):
         """Advance all worlds by one timestep."""
         self.sim.step()
+
+    def render_frame(
+        self,
+        world: int = 0,
+        width: int = 640,
+        height: int = 640,
+    ) -> "Any":  # np.ndarray (H, W, 3) uint8 RGB
+        """Render *world* offscreen and return a ``(H, W, 3)`` uint8 RGB array.
+
+        No display window is required; uses matplotlib's Agg backend internally.
+        A :class:`~rendering.FrameRenderer` is created lazily and cached per
+        ``(world, width, height)`` key so the track geometry is only set up once.
+
+        Parameters
+        ----------
+        world
+            Which parallel world to snapshot (wraps modulo ``num_worlds``).
+        width, height
+            Output image size in pixels.
+        """
+        try:
+            from . import rendering
+        except ImportError:
+            import rendering
+
+        widx = int(world) % max(1, int(self.num_worlds))
+        key = (widx, width, height)
+        if key not in self._frame_renderers:
+            n = rendering.count_tracks(self.tracks_dir)
+            if n == 0:
+                raise RuntimeError(f"No track_* folders under {self.tracks_dir!r}")
+            path = rendering.track_json_for_world(self.tracks_dir, widx, n)
+            track = rendering.load_track_arrays(path)
+            xmin, xmax, ymin, ymax = rendering.bounds_from_track(track)
+            self._frame_renderers[key] = rendering.FrameRenderer(
+                track=track,
+                xmin=xmin,
+                xmax=xmax,
+                ymin=ymin,
+                ymax=ymax,
+                width=width,
+                height=height,
+            )
+
+        renderer = self._frame_renderers[key]
+
+        p = self.positions[widx].detach()
+        if p.is_cuda:
+            torch.cuda.synchronize()
+            p = p.cpu()
+        pv = p.numpy().reshape(-1)
+        pos_xy = (float(pv[0]), float(pv[1]))
+
+        h = self.headings[widx, 0].detach()
+        if h.is_cuda:
+            torch.cuda.synchronize()
+            h = h.cpu()
+        heading = float(h.numpy().reshape(-1)[0])
+
+        return renderer.render_frame(pos_xy, heading)
 
     def start_render(
         self,
@@ -202,3 +263,6 @@ class RacingEnv:
     def close(self) -> None:
         """Release the render window and underlying simulator resources."""
         self.stop_render()
+        for fr in self._frame_renderers.values():
+            fr.close()
+        self._frame_renderers.clear()

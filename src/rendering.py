@@ -369,6 +369,106 @@ class MplTrackRenderer:
         plt.close(fig)
 
 
+class FrameRenderer:
+    """Headless (no display) offscreen renderer for a single world.
+
+    Uses matplotlib's Agg backend directly via ``FigureCanvasAgg`` so it never
+    touches the display and is safe to call from the training thread.
+
+    The static track (cones, centerline) is baked into a cached background
+    buffer; only the ego sprite is redrawn each call, making successive
+    ``render_frame`` calls fast enough for periodic video recording.
+
+    Returns ``(H, W, 3)`` uint8 RGB arrays.
+    """
+
+    def __init__(
+        self,
+        *,
+        track: dict[str, np.ndarray],
+        xmin: float,
+        xmax: float,
+        ymin: float,
+        ymax: float,
+        width: int = 640,
+        height: int = 640,
+    ) -> None:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+
+        self._width = width
+        self._height = height
+        self._xmin, self._xmax = xmin, xmax
+        self._ymin, self._ymax = ymin, ymax
+
+        dpi = 100
+        fig = Figure(figsize=(width / dpi, height / dpi), dpi=dpi, facecolor=_BG)
+        self._canvas = FigureCanvasAgg(fig)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_facecolor(_BG)
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlim(xmin, xmax)
+        ax.set_ylim(ymin, ymax)
+        ax.axis("off")
+
+        if "cones_left" in track:
+            ax.scatter(
+                track["cones_left"][:, 0],
+                track["cones_left"][:, 1],
+                s=8,
+                c=_CONE_LEFT,
+                zorder=2,
+            )
+        if "cones_right" in track:
+            ax.scatter(
+                track["cones_right"][:, 0],
+                track["cones_right"][:, 1],
+                s=8,
+                c=_CONE_RIGHT,
+                zorder=2,
+            )
+        if "centerline" in track:
+            cl = track["centerline"]
+            ax.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.9, zorder=1)
+
+        (self._ego_dot,) = ax.plot([0.0], [0.0], "o", c=_EGO, ms=6, zorder=5)
+        (self._ego_arr,) = ax.plot(
+            [0.0, _EGO_HEAD_LEN], [0.0, 0.0], "-", c=_EGO, lw=2, zorder=5
+        )
+
+        self._ax = ax
+        self._fig = fig
+
+        self._canvas.draw()
+        self._bg_cache = self._canvas.copy_from_bbox(fig.bbox)
+
+    def render_frame(
+        self, pos_xy: tuple[float, float], heading_rad: float
+    ) -> np.ndarray:
+        """Draw ego at ``pos_xy`` / ``heading_rad`` and return an (H, W, 3) uint8 RGB array."""
+        x, y = pos_xy
+        th = heading_rad
+
+        self._ego_dot.set_data([x], [y])
+        self._ego_arr.set_data(
+            [x, x + _EGO_HEAD_LEN * math.cos(th)],
+            [y, y + _EGO_HEAD_LEN * math.sin(th)],
+        )
+
+        self._canvas.restore_region(self._bg_cache)
+        self._ax.draw_artist(self._ego_dot)
+        self._ax.draw_artist(self._ego_arr)
+        self._canvas.blit(self._fig.bbox)
+
+        buf = np.frombuffer(self._canvas.buffer_rgba(), dtype=np.uint8)
+        return buf.reshape(self._height, self._width, 4)[:, :, :3].copy()
+
+    def close(self) -> None:
+        from matplotlib.pyplot import close as _mpl_close
+
+        _mpl_close(self._fig)
+
+
 def make_renderer(
     backend: str,
     *,

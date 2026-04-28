@@ -106,6 +106,10 @@ class RacingMadronaTorchEnv:
         )
         return obs, rewards, terminated, truncated, {}
 
+    def render_frame(self, world: int = 0, width: int = 640, height: int = 640):  # -> np.ndarray (H, W, 3) uint8
+        """Return an offscreen ``(H, W, 3)`` uint8 RGB frame for *world*."""
+        return self._race.render_frame(world=world, width=width, height=height)
+
     def close(self) -> None:
         self._race.close()
 
@@ -123,7 +127,6 @@ class RacingSkrlTorchWrapper(Wrapper):
         self._reset_once = True
         self._observations: torch.Tensor | None = None
         self._info: dict[str, Any] = {}
-        # Match SKRL GymnasiumWrapper: only cache the first reset for parallel envs.
         self._vectorized = env.num_envs > 1
 
     @property
@@ -173,8 +176,12 @@ class RacingSkrlTorchWrapper(Wrapper):
         self._seed = None
         return self._observations, self._info
 
-    def render(self, *args: Any, **kwargs: Any) -> Any:
-        return None
+    def render(self, *args: Any, **kwargs: Any) -> "Any":
+        """Return an offscreen ``(H, W, 3)`` uint8 RGB frame for world 0, or None on error."""
+        try:
+            return self._env.render_frame(world=0)
+        except Exception:
+            return None
 
     def close(self) -> None:
         self._env.close()

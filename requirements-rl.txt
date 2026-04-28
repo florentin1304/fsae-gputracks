@@ -1,3 +1,4 @@
 # Reinforcement learning (SKRL + Gymnasium) — use alongside a working PyTorch install.
 gymnasium>=1.0.0
 skrl>=2.0.0
+imageio[ffmpeg]>=2.33  # periodic video recording during training

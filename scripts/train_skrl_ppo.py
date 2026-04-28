@@ -14,7 +14,9 @@ Example:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import time
 from pathlib import Path
 
 
@@ -26,7 +28,7 @@ def _prepend_repo_paths() -> Path:
 
 
 def main() -> None:
-    _prepend_repo_paths()
+    repo = _prepend_repo_paths()
 
     from skrl.agents.torch.ppo import PPO
     from skrl.memories.torch import RandomMemory
@@ -35,10 +37,11 @@ def main() -> None:
     from skrl.utils.model_instantiators.torch import deterministic_model, gaussian_model
 
     from rl.racing_skrl_env import RacingMadronaTorchEnv, RacingSkrlTorchWrapper
+    from rl.wrappers import VideoRecordingWrapper
 
     parser = argparse.ArgumentParser(description="SKRL PPO on fsae-gputracks.")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--timesteps", type=int, default=50_000)
+    parser.add_argument("--timesteps", type=int, default=10_000)
     parser.add_argument(
         "--num-envs",
         type=int,
@@ -51,9 +54,42 @@ def main() -> None:
         default="",
         help="Track data directory (default: repo data/tracks).",
     )
-    parser.add_argument("--max-episode-length", type=int, default=0)
+    parser.add_argument("--max-episode-length", type=int, default=600)
     parser.add_argument("--gpu-sim", action="store_true")
     parser.add_argument("--gpu-id", type=int, default=0)
+    # Video recording
+    parser.add_argument(
+        "--record-video",
+        action="store_true",
+        help="Wrap env with VideoRecordingWrapper to save periodic clips.",
+    )
+    parser.add_argument(
+        "--run-name",
+        type=str,
+        default="",
+        help=(
+            "Run name used for log directory data/logs/{run_name}/ "
+            "(default: auto-generated timestamp)."
+        ),
+    )
+    parser.add_argument(
+        "--record-every",
+        type=int,
+        default=500,
+        help="Record a clip every N env.step() calls (default: 500).",
+    )
+    parser.add_argument(
+        "--record-length",
+        type=int,
+        default=100,
+        help="Number of frames per clip (default: 100).",
+    )
+    parser.add_argument(
+        "--record-fps",
+        type=int,
+        default=15,
+        help="Frames-per-second of recorded video (default: 15).",
+    )
     args = parser.parse_args()
 
     set_seed(args.seed)
@@ -68,6 +104,22 @@ def main() -> None:
         vec_kw["tracks_dir"] = args.tracks_dir
 
     env = RacingSkrlTorchWrapper(RacingMadronaTorchEnv(**vec_kw))
+
+    if args.record_video:
+        run_name = args.run_name or f"run_{time.strftime('%Y%m%d_%H%M%S')}"
+        run_dir = str(repo / "data" / "logs" / run_name)
+        env = VideoRecordingWrapper(
+            env,
+            run_dir=run_dir,
+            record_every=args.record_every,
+            record_length=args.record_length,
+            fps=args.record_fps,
+        )
+        print(
+            f"[VideoRecorder] run={run_name!r}  logs → {run_dir}\n"
+            f"                clip every {args.record_every} steps, "
+            f"{args.record_length} frames @ {args.record_fps} fps"
+        )
 
     device = env.device
     models = {
