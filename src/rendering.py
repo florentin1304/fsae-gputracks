@@ -19,6 +19,7 @@ import math
 import os
 import threading
 import time
+from collections import deque
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -49,7 +50,21 @@ _INSET_CONE_SQ_HALF = 7              # half-side of cone highlight square in ins
 _INSET_CONE_SQ_THICK = 2             # cone highlight border thickness (pixels)
 
 # FrameRenderer: allocate a dedicated right-side ego panel (no overlap with map).
-_EGO_PANEL_WIDTH_FRAC_OF_H = 0.40  # panel_width = this * output_height
+_EGO_PANEL_WIDTH_FRAC_OF_H = 0.42  # panel_width = this * output_height
+
+# --- Bicycle model constants (mirror src/sim/kinematics/bicycle_model.hpp) ---
+_SIM_DT_S = 0.05
+_MAX_ACCEL_MPS2 = 5.0
+_MAX_STEER_RAD = 0.52
+_WHEELBASE_M = 1.53
+_FRICTION_MU = 3.0
+_GRAVITY = 9.81
+_DOWNFORCE_COEFF = 0.0
+_STEER_LIMIT_K = 0.003
+_MAX_SPEED_MPS = 30.0
+_TRACTION_AMAX_MPS2 = _FRICTION_MU * _GRAVITY
+_SPEED_HISTORY_SEC = 5.0
+_SPEED_HISTORY_MAXLEN = max(1, int(round(_SPEED_HISTORY_SEC / _SIM_DT_S)))
 
 
 def _ego_rect_world(
@@ -520,6 +535,18 @@ class MplTrackRenderer:
         plt.close(fig)
 
 
+def _style_dashboard_axis(ax: Any) -> None:
+    """Dark theme for traction / speed subplots (right column)."""
+    ax.set_facecolor(_BG)
+    for spine in ax.spines.values():
+        spine.set_color("#6a7a8a")
+        spine.set_linewidth(0.6)
+    ax.tick_params(colors="#d0d8e0", labelsize=6, length=2, width=0.5)
+    ax.xaxis.label.set_color("#d0d8e0")
+    ax.yaxis.label.set_color("#d0d8e0")
+    ax.title.set_color("#d0d8e0")
+
+
 class FrameRenderer:
     """Headless (no display) offscreen renderer for a single world.
 
@@ -546,6 +573,7 @@ class FrameRenderer:
     ) -> None:
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
+        from matplotlib.patches import Circle
         from matplotlib.patches import Polygon
         from matplotlib.patches import FancyArrowPatch
 
@@ -561,17 +589,44 @@ class FrameRenderer:
         fig = Figure(figsize=(self._width / dpi, self._height / dpi), dpi=dpi, facecolor=_BG)
         self._canvas = FigureCanvasAgg(fig)
         map_frac = self._map_width / float(self._width)
-        ax_map = fig.add_axes([0, 0, map_frac, 1])
+        panel_frac = 1.0 - map_frac
+        inset_x = map_frac + 0.01 * panel_frac
+        inset_w = panel_frac - 0.02 * panel_frac
+
+        # Right column layout: 3 stacked panels with visible gaps.
+        pad_y = 0.028
+        gap_y = 0.020
+        h_row = (1.0 - 2.0 * pad_y - 2.0 * gap_y) / 3.0
+        y_speed = pad_y
+        y_traction = pad_y + h_row + gap_y
+        y_ego = pad_y + 2.0 * (h_row + gap_y)
+
+        ax_map = fig.add_axes((0.0, 0.0, map_frac, 1.0))
         ax_map.set_facecolor(_BG)
         ax_map.set_aspect("equal", adjustable="box")
         ax_map.set_xlim(xmin, xmax)
         ax_map.set_ylim(ymin, ymax)
         ax_map.axis("off")
 
-        ax_ego = fig.add_axes([map_frac, 0, 1 - map_frac, 1])
+        # Top: zoomed ego; middle: traction circle; bottom: speed history.
+        ax_ego = fig.add_axes((inset_x, y_ego, inset_w, h_row))
         ax_ego.set_facecolor(_BG)
         ax_ego.set_aspect("equal", adjustable="box")
         ax_ego.axis("off")
+
+        ax_traction = fig.add_axes((inset_x, y_traction, inset_w, h_row))
+        _style_dashboard_axis(ax_traction)
+        ax_traction.set_aspect("equal", adjustable="box")
+        ax_traction.set_title("Traction", fontsize=7, pad=2)
+
+        ax_speed = fig.add_axes((inset_x, y_speed, inset_w, h_row))
+        _style_dashboard_axis(ax_speed)
+        ax_speed.set_xlim(-_SPEED_HISTORY_SEC, 0.0)
+        ax_speed.set_ylim(0.0, _MAX_SPEED_MPS * 3.6 * 1.05)
+        ax_speed.set_xlabel("Time (s)", fontsize=6)
+        ax_speed.set_ylabel("km/h", fontsize=6)
+        ax_speed.set_title("Speed", fontsize=7, pad=2)
+        ax_speed.grid(True, alpha=0.2, color="#6a7a8a")
 
         if "cones_left" in track:
             ax_map.scatter(
@@ -645,8 +700,72 @@ class FrameRenderer:
             zorder=7,
         )
 
+        # --- Traction circle (lateral vs longitudinal accel, m/s²) ------------
+        # The sim's true grip limit is μg, but the commanded / achieved accelerations
+        # are often well below that (e.g. capped by maxAccel). Use a tighter default
+        # view so ±10 m/s² is readable, while still reporting μg.
+        # Static grip circle (mu * g at v=0). Per-frame g_eff(v) is applied when
+        # clamping the dots, but we keep the drawn circle constant for stability.
+        r_grip = float(_TRACTION_AMAX_MPS2)
+        r_view = 12.0
+        self._traction_r_view = r_view
+        ax_traction.set_xlim(-r_view, r_view)
+        ax_traction.set_ylim(-r_view, r_view)
+        ax_traction.axhline(0.0, color="#6a7a8a", lw=0.7, ls="--", alpha=0.85, zorder=1)
+        ax_traction.axvline(0.0, color="#6a7a8a", lw=0.7, ls="--", alpha=0.85, zorder=1)
+        grip_circle = Circle(
+            (0.0, 0.0),
+            r_grip,
+            fill=False,
+            ec="#8899aa",
+            ls="--",
+            lw=1.0,
+            zorder=2,
+            label="grip limit",
+        )
+        ax_traction.add_patch(grip_circle)
+        ax_traction.text(0.0, r_view * 0.92, "Accel", ha="center", va="top", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(0.0, -r_view * 0.92, "Brake", ha="center", va="bottom", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(-r_view * 0.92, 0.0, "Left", ha="left", va="center", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(r_view * 0.92, 0.0, "Right", ha="right", va="center", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(
+            0.02,
+            0.02,
+            f"μg={r_grip:.1f} m/s²",
+            transform=ax_traction.transAxes,
+            ha="left",
+            va="bottom",
+            fontsize=5,
+            color="#d0d8e0",
+            alpha=0.85,
+            zorder=4,
+        )
+        ax_traction.set_xlabel("Lat. (m/s²)", fontsize=6)
+        ax_traction.set_ylabel("Long. (m/s²)", fontsize=6)
+
+        (self._dot_setpoint,) = ax_traction.plot(
+            [], [], "o", ms=5, color=_EGO, zorder=5, label="setpoint"
+        )
+        (self._dot_actual,) = ax_traction.plot(
+            [], [], "o", ms=5, color="white", zorder=6, label="actual"
+        )
+        ax_traction.legend(
+            fontsize=5,
+            loc="upper right",
+            framealpha=0.35,
+            facecolor=_BG,
+            edgecolor="#6a7a8a",
+            labelcolor="#d0d8e0",
+        )
+
+        (self._speed_line,) = ax_speed.plot([], [], color=_CONE_RIGHT, lw=1.4, zorder=3)
+
+        self._speed_hist: deque[float] = deque(maxlen=_SPEED_HISTORY_MAXLEN)
+
         self._ax_map = ax_map
         self._ax_ego = ax_ego
+        self._ax_traction = ax_traction
+        self._ax_speed = ax_speed
         self._fig = fig
 
     def render_frame(
@@ -654,6 +773,12 @@ class FrameRenderer:
         pos_xy: tuple[float, float],
         heading_rad: float,
         observed_cones: "np.ndarray | None" = None,
+        *,
+        action_steer: float | None = None,
+        action_accel: float | None = None,
+        speed_mps: float | None = None,
+        longitudinal_accel_mps2: float | None = None,
+        yaw_rate_rad_s: float | None = None,
     ) -> np.ndarray:
         """Draw ego and optionally highlight observed cones; return (H, W, 3) uint8 RGB.
 
@@ -662,6 +787,11 @@ class FrameRenderer:
         observed_cones
             Nx2 float64 array of world-frame (x, y) positions of cones currently
             visible to the policy.  Pass ``None`` or an empty array to show none.
+        action_steer, action_accel
+            Policy commands in ``[-1, 1]`` (steering, longitudinal), same order as
+            the simulator action tensor.
+        speed_mps, longitudinal_accel_mps2, yaw_rate_rad_s
+            Post-step ego telemetry (matches ``ego_observation`` tensor layout).
         """
         x, y = pos_xy
         th = heading_rad
@@ -685,6 +815,57 @@ class FrameRenderer:
             self._obs_scatter_panel.set_visible(True)
         else:
             self._obs_scatter_panel.set_visible(False)
+
+        if (
+            action_steer is not None
+            and action_accel is not None
+            and speed_mps is not None
+            and longitudinal_accel_mps2 is not None
+            and yaw_rate_rad_s is not None
+        ):
+            steer_cmd = float(max(-1.0, min(1.0, action_steer)))
+            accel_cmd = float(max(-1.0, min(1.0, action_accel)))
+            v = float(max(0.0, speed_mps))
+            yaw_r = float(yaw_rate_rad_s)
+            long_a = float(longitudinal_accel_mps2)
+
+            # Match the sim's limits (see src/sim/kinematics/bicycle_model.hpp):
+            # - speed-limited steering -> lateral accel estimate
+            # - combined grip: ax^2 + ay^2 <= (mu * g_eff)^2
+            # - maxAccel scales the command along the longitudinal axis
+            denom = 1.0 + max(0.0, _STEER_LIMIT_K) * v * v
+            delta_max = _MAX_STEER_RAD / denom
+            steer_target = steer_cmd * delta_max
+            steer_target = max(-delta_max, min(delta_max, steer_target))
+            steer_target = max(-1.4, min(1.4, steer_target))
+            lat_set = (v * v * math.tan(steer_target) / _WHEELBASE_M) if _WHEELBASE_M > 1e-6 else 0.0
+
+            g_eff = _GRAVITY + max(0.0, _DOWNFORCE_COEFF) * v * v
+            amax = max(0.0, _FRICTION_MU) * max(0.0, g_eff)
+            ay_clamped = max(-amax, min(amax, lat_set))
+            ax_limit = math.sqrt(max(0.0, amax * amax - ay_clamped * ay_clamped))
+            long_set = accel_cmd * _MAX_ACCEL_MPS2
+            long_set = max(-ax_limit, min(ax_limit, long_set))
+            lat_set = ay_clamped
+
+            # Actual: body-frame lateral accel ≈ u * r; longitudinal from actuator state.
+            lat_act = v * yaw_r
+            lat_act = max(-amax, min(amax, lat_act))
+            long_a = max(-ax_limit, min(ax_limit, long_a))
+
+            # Plot: X = lateral, Y = longitudinal (G-G style).
+            self._dot_setpoint.set_data([lat_set], [long_set])
+            self._dot_actual.set_data([lat_act], [long_a])
+
+            self._speed_hist.append(v * 3.6)
+            buf = np.asarray(self._speed_hist, dtype=np.float64)
+            n = int(buf.shape[0])
+            if n > 0:
+                t_axis = np.linspace(-(n - 1) * _SIM_DT_S, 0.0, n, dtype=np.float64)
+                self._speed_line.set_data(t_axis, buf)
+                ymax = max(30.0, float(np.max(buf)) * 1.12)
+                ymax = min(_MAX_SPEED_MPS * 3.6 * 1.15, ymax)
+                self._ax_speed.set_ylim(0.0, ymax)
 
         # Full redraw: the right panel view window moves each frame.
         self._canvas.draw()

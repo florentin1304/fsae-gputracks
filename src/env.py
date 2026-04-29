@@ -197,7 +197,34 @@ class RacingEnv:
         heading = float(h.numpy().reshape(-1)[0])
 
         observed_cones = self._observed_cone_world(widx)
-        return renderer.render_frame(pos_xy, heading, observed_cones=observed_cones)
+
+        a = self.actions[widx].detach()
+        if a.is_cuda:
+            torch.cuda.synchronize()
+            a = a.cpu()
+        av = a.numpy().reshape(-1)
+        action_steer = float(av[0])
+        action_accel = float(av[1])
+
+        eo = self.ego_obs[widx].detach()
+        if eo.is_cuda:
+            torch.cuda.synchronize()
+            eo = eo.cpu()
+        ev = eo.numpy().reshape(-1)
+        speed_mps = float(ev[0])
+        longitudinal_accel_mps2 = float(ev[1])
+        yaw_rate_rad_s = float(ev[3])
+
+        return renderer.render_frame(
+            pos_xy,
+            heading,
+            observed_cones=observed_cones,
+            action_steer=action_steer,
+            action_accel=action_accel,
+            speed_mps=speed_mps,
+            longitudinal_accel_mps2=longitudinal_accel_mps2,
+            yaw_rate_rad_s=yaw_rate_rad_s,
+        )
 
     def start_render(
         self,
