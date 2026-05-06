@@ -10,6 +10,8 @@ Example:
     pip install -r requirements-rl.txt
     python scripts/train_skrl_ppo.py --timesteps 4096 --num-envs 4 --gpu-sim
 """
+# CUDA_HOME=/usr/local/cuda bash scripts/rebuild.sh
+
 
 from __future__ import annotations
 

@@ -616,7 +616,8 @@ class FrameRenderer:
 
         ax_traction = fig.add_axes((inset_x, y_traction, inset_w, h_row))
         _style_dashboard_axis(ax_traction)
-        ax_traction.set_aspect("equal", adjustable="box")
+        # Non-square limits (lat wider than long): let the axis fill the panel.
+        ax_traction.set_aspect("auto", adjustable="box")
         ax_traction.set_title("Traction", fontsize=7, pad=2)
 
         ax_speed = fig.add_axes((inset_x, y_speed, inset_w, h_row))
@@ -707,10 +708,10 @@ class FrameRenderer:
         # Static grip circle (mu * g at v=0). Per-frame g_eff(v) is applied when
         # clamping the dots, but we keep the drawn circle constant for stability.
         r_grip = float(_TRACTION_AMAX_MPS2)
-        r_view = 12.0
-        self._traction_r_view = r_view
-        ax_traction.set_xlim(-r_view, r_view)
-        ax_traction.set_ylim(-r_view, r_view)
+        lat_view = 30.0
+        long_view = 10.0
+        ax_traction.set_xlim(-lat_view, lat_view)
+        ax_traction.set_ylim(-long_view, long_view)
         ax_traction.axhline(0.0, color="#6a7a8a", lw=0.7, ls="--", alpha=0.85, zorder=1)
         ax_traction.axvline(0.0, color="#6a7a8a", lw=0.7, ls="--", alpha=0.85, zorder=1)
         grip_circle = Circle(
@@ -724,10 +725,10 @@ class FrameRenderer:
             label="grip limit",
         )
         ax_traction.add_patch(grip_circle)
-        ax_traction.text(0.0, r_view * 0.92, "Accel", ha="center", va="top", fontsize=6, color="#d0d8e0", zorder=3)
-        ax_traction.text(0.0, -r_view * 0.92, "Brake", ha="center", va="bottom", fontsize=6, color="#d0d8e0", zorder=3)
-        ax_traction.text(-r_view * 0.92, 0.0, "Left", ha="left", va="center", fontsize=6, color="#d0d8e0", zorder=3)
-        ax_traction.text(r_view * 0.92, 0.0, "Right", ha="right", va="center", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(0.0, long_view * 0.92, "Accel", ha="center", va="top", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(0.0, -long_view * 0.92, "Brake", ha="center", va="bottom", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(-lat_view * 0.92, 0.0, "Left", ha="left", va="center", fontsize=6, color="#d0d8e0", zorder=3)
+        ax_traction.text(lat_view * 0.92, 0.0, "Right", ha="right", va="center", fontsize=6, color="#d0d8e0", zorder=3)
         ax_traction.text(
             0.02,
             0.02,

@@ -123,6 +123,7 @@ struct Agent : public madrona::Archetype<
     CenterlineProgressState,
     ProgressReward,
     BoundaryPenalty,
+    ActionDivergencePenalty,
     StepLimitReached,
     OutOfBounds,
     EgoObservation,

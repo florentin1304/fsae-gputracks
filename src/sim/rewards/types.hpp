@@ -19,4 +19,12 @@ struct BoundaryPenalty {
     float r;
 };
 
+// Penalty for changing raw actions between consecutive steps.
+// (More negative when actions change more.)
+struct ActionDivergencePenalty {
+    float r;
+    float prev_steering;
+    float prev_acceleration;
+};
+
 }

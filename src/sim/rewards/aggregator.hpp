@@ -1,6 +1,7 @@
 #pragma once
 
 #include "aggregate.hpp"
+#include "action_divergence.hpp"
 #include "boundary.hpp"
 #include "progress.hpp"
 #include "../sim.hpp"
@@ -15,6 +16,7 @@ inline void registerRewardTypes(madrona::ECSRegistry &registry)
     registry.registerComponent<CenterlineProgressState>();
     registry.registerComponent<ProgressReward>();
     registry.registerComponent<BoundaryPenalty>();
+    registry.registerComponent<ActionDivergencePenalty>();
 }
 
 inline void exportRewardTensors(madrona::ECSRegistry &registry)
@@ -34,10 +36,14 @@ inline madrona::TaskGraphNodeID addRewardStage(
         madrona::ParallelForNode<Engine, boundaryPenaltySystem,
             OutOfBounds, BoundaryPenalty>>({ move_node });
 
+    auto action_div_node = builder.addToGraph<
+        madrona::ParallelForNode<Engine, actionDivergencePenaltySystem,
+            Action, ActionDivergencePenalty>>({ move_node });
+
     return builder.addToGraph<
         madrona::ParallelForNode<Engine, aggregateRewardSystem,
-            ProgressReward, BoundaryPenalty, Reward>>(
-                { progress_node, boundary_node });
+            ProgressReward, BoundaryPenalty, ActionDivergencePenalty, Reward>>(
+                { progress_node, boundary_node, action_div_node });
 }
 
 }
