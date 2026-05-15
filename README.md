@@ -40,6 +40,22 @@ The simulator (C++ ECS, manager, and Python bindings) lives under [`src/sim/`](s
 
    To **require** CUDA at configure time: add `-DFSAE_REQUIRE_CUDA=ON` to the `cmake` line.
 
+   For a **GPU build**, do not pass `-DMADRONA_DISABLE_CUDA=ON`. Set `CUDA_HOME` if needed, then configure:
+
+   ```bash
+   export CUDA_HOME=/usr/local/cuda   # optional; helps CMake find the toolkit
+   ./scripts/rebuild.sh
+   ```
+
+   Configure should print: `GPU simulator (Madrona MWGPU) will be built — CUDA execution available in Python`.
+
+   If configure fails with `CUDA_NVJITLINK_LIBRARY-NOTFOUND`, Madrona’s stock `find_library` does not search CUDA 12’s `targets/x86_64-linux/lib` layout. This repo’s root [`CMakeLists.txt`](CMakeLists.txt) works around that automatically; you can also pass:
+
+   ```bash
+   cmake -S . -B build \
+     -DCUDA_NVJITLINK_LIBRARY=/usr/local/cuda/targets/x86_64-linux/lib/libnvJitLink.so
+   ```
+
    The main artifacts are the shared manager library, the CPU (and optionally GPU) simulator objects, and the Python module `_madrona_fsae_tracks_cpp` in the build directory (exact name includes the Python ABI tag, for example `_madrona_fsae_tracks_cpp.cpython-312-x86_64-linux-gnu.so`).
 
 3. **Use the Python env module** (optional): put the build directory on `PYTHONPATH` (for `_madrona_fsae_tracks_cpp`) and `src` (for [`env.py`](src/env.py)):
@@ -59,7 +75,7 @@ The simulator (C++ ECS, manager, and Python bindings) lives under [`src/sim/`](s
    export PYTHONPATH="${PWD}/build:${PWD}/src"
    python -c "
    from env import RacingEnv
-   env = RacingEnv(num_worlds=1)
+   env = RacingEnv(num_worlds=1, gpu_sim=True, gpu_id=0)  # omit gpu_sim for CPU
    env.start_render(world=0, backend='pygame', fps=30)  # or backend='matplotlib'
    for _ in range(500):
        env.step()
@@ -71,6 +87,47 @@ The simulator (C++ ECS, manager, and Python bindings) lives under [`src/sim/`](s
 
    For a minimal straight-line rollout with optional live view: `python scripts/run_straight_demo.py --render` (after building; prepends `build/` and `src/` automatically). With `--render`, the script **paces** simulation (~one step per frame at `--fps`) so motion is visible; `--turbo` runs physics as fast as possible (the window then shows only the end state). The window stays open after the loop until you close it; use `--no-wait` to exit immediately when the loop finishes.
 
+### Running on GPU
+
+Physics can run on the GPU via Madrona’s MWGPU backend. You need a CUDA-enabled build (see above) and `gpu_sim=True` when creating the environment.
+
+1. **Verify the extension was built with CUDA:**
+
+   ```bash
+   export PYTHONPATH="${PWD}/build:${PWD}/src"
+   python -c "from env import cuda_sim_supported; print(cuda_sim_supported)"
+   ```
+
+   This must print `True`. If it prints `False`, rebuild without `-DMADRONA_DISABLE_CUDA=ON` and with CUDA Toolkit 12+ installed.
+
+2. **Create the environment on GPU:**
+
+   ```python
+   from env import RacingEnv
+
+   env = RacingEnv(
+       num_worlds=4,           # parallel worlds in one batched GPU sim
+       gpu_sim=True,
+       gpu_id=0,               # CUDA device index
+       target_laps=2,          # episode ends after this many laps
+       max_episode_length=600, # step-limit safety timeout (0 = unlimited)
+   )
+
+   print(env.actions.device)  # typically cuda:0
+   env.actions[:, 1] = 0.35   # throttle
+   env.step()
+   ```
+
+   `RacingEnv(..., gpu_sim=True)` with `cuda_sim_supported=False` raises a clear error — rebuild first.
+
+3. **Training (SKRL)** — pass `--gpu-sim` so Madrona and the policy use the same device:
+
+   ```bash
+   pip install -r requirements-rl.txt
+   export PYTHONPATH="${PWD}/build:${PWD}/src"
+   python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4 --gpu-sim --gpu-id 0
+   ```
+
 ### Reinforcement learning (SKRL)
 
 After building the extension, install RL dependencies and run PPO training. The pipeline uses [`RacingSkrlTorchWrapper`](src/rl/racing_skrl_env.py) so observations, rewards, and dones stay as **PyTorch tensors on the simulator device** (CPU or CUDA)—no NumPy round-trip on the hot path. Parallel worlds are a single batched `RacingEnv(num_worlds=...)`.
@@ -78,10 +135,10 @@ After building the extension, install RL dependencies and run PPO training. The 
 ```bash
 pip install -r requirements-rl.txt
 export PYTHONPATH="${PWD}/build:${PWD}/src"
-python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4
+python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4 --gpu-sim --gpu-id 0
 ```
 
-Add `--gpu-sim` to run Madrona on CUDA (policy/value networks use the same device as the sim tensors).
+Use `--target-laps N` to set how many laps end an episode (default `2`). Omit `--gpu-sim` for CPU simulation. See **Running on GPU** above for build and verification steps.
 
 ### Generating random tracks
 

@@ -36,6 +36,25 @@ endif()
 include("${MADRONA_DIR}/cmake/setup.cmake")
 include("${MADRONA_DIR}/cmake/dependencies.cmake")
 
+# Madrona's find_library(nvJitLink) only searches ${CUDAToolkit_LIBRARY_DIR}, which
+# FindCUDAToolkit no longer sets on CUDA 12+ (libs live under targets/.../lib).
+if(CUDAToolkit_FOUND)
+    if(NOT CUDA_NVJITLINK_LIBRARY OR CUDA_NVJITLINK_LIBRARY STREQUAL "CUDA_NVJITLINK_LIBRARY-NOTFOUND")
+        unset(CUDA_NVJITLINK_LIBRARY CACHE)
+        find_library(CUDA_NVJITLINK_LIBRARY
+            NAMES nvJitLink
+            HINTS
+                "${CUDAToolkit_BIN_DIR}/../targets/x86_64-linux/lib"
+                "${CUDAToolkit_BIN_DIR}/../lib64"
+                "${CUDAToolkit_BIN_DIR}/../lib"
+        )
+        if(CUDA_NVJITLINK_LIBRARY)
+            set(CUDA_NVJITLINK_LIBRARY "${CUDA_NVJITLINK_LIBRARY}" CACHE FILEPATH "" FORCE)
+            message(STATUS "fsae-gputracks: CUDA_NVJITLINK_LIBRARY=${CUDA_NVJITLINK_LIBRARY}")
+        endif()
+    endif()
+endif()
+
 # Engine + deps (same order as upstream Madrona top-level CMakeLists.txt)
 add_subdirectory(${MADRONA_DIR}/external external)
 add_subdirectory(${MADRONA_DIR}/src madrona_src)

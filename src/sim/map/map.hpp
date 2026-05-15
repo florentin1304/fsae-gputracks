@@ -20,6 +20,11 @@ struct MapData {
     float startX;
     float startY;
     float startHeading;
+
+    // Mid-track checkpoint (50% arc from start on centerline)
+    float midCheckpointX;
+    float midCheckpointY;
+    float checkpointRadius;
 };
 
 }

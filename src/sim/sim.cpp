@@ -19,9 +19,13 @@ Sim::Sim(Engine &ctx, const Config &cfg, const WorldInit &init)
     : WorldBase(ctx),
       episodeMgr(init.episodeMgr),
       maxEpisodeLength(cfg.maxEpisodeLength),
+      targetLaps(cfg.targetLaps),
       startX(init.mapData->startX),
       startY(init.mapData->startY),
-      startHeading(init.mapData->startHeading)
+      startHeading(init.mapData->startHeading),
+      midCheckpointX(init.mapData->midCheckpointX),
+      midCheckpointY(init.mapData->midCheckpointY),
+      checkpointRadius(init.mapData->checkpointRadius)
 {
     spawnWorldEntities(ctx, *this, init);
 }

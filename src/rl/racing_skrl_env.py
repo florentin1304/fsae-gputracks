@@ -36,6 +36,7 @@ class RacingMadronaTorchEnv:
         *,
         tracks_dir: str = _DEFAULT_TRACKS_DIR,
         max_episode_length: int = 0,
+        target_laps: int = 2,
         gpu_sim: bool = False,
         gpu_id: int = 0,
     ) -> None:
@@ -47,6 +48,7 @@ class RacingMadronaTorchEnv:
             num_worlds=num_envs,
             tracks_dir=self._tracks_dir,
             max_episode_length=max_episode_length,
+            target_laps=target_laps,
             gpu_sim=gpu_sim,
             gpu_id=gpu_id,
         )

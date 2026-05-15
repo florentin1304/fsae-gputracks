@@ -29,6 +29,16 @@ inline void applySpawnPose(Position &pos,
     cl_progress.prev_closest_idx = -1;
 }
 
+inline void resetLapState(LapProgressState &lap,
+                          LapCount &lap_count,
+                          LapsComplete &laps_complete)
+{
+    lap.laps_completed = 0;
+    lap.was_in_middle  = 0;
+    lap_count.count    = 0;
+    laps_complete.v    = 0;
+}
+
 inline void resetAgent(Engine &ctx,
                        madrona::Entity agent,
                        float startX,
@@ -64,6 +74,9 @@ inline void spawnWorldEntities(Engine &ctx,
     ctx.get<ActionDivergencePenalty>(agent) = ActionDivergencePenalty { 0.f, 0.f, 0.f };
     ctx.get<StepLimitReached>(agent).v   = 0;
     ctx.get<OutOfBounds>(agent).v        = 0;
+    resetLapState(ctx.get<LapProgressState>(agent),
+                  ctx.get<LapCount>(agent),
+                  ctx.get<LapsComplete>(agent));
     ctx.get<EgoObservation>(agent)       = EgoObservation {};
     ctx.get<FrontConesObservation>(agent) = FrontConesObservation {};
     resetAgent(ctx, agent, sim.startX, sim.startY, sim.startHeading);

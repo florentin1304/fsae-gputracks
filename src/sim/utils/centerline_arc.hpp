@@ -83,6 +83,39 @@ inline float shortestArcClosed(const Centerline &cl, int32_t a, int32_t b)
  * This correctly handles the start/finish seam: one backward step from index 0
  * to index N-1 yields a small negative value, not +full_lap_length.
  */
+// Total length of a closed centerline loop (sum of segment lengths).
+inline float closedLoopLength(const Centerline &cl)
+{
+    if (cl.count < 2) return 0.f;
+    float s = 0.f;
+    for (int32_t i = 0; i < cl.count; ++i) {
+        const int32_t j = (i + 1) % cl.count;
+        s += segmentLength2D(cl.points[i].x, cl.points[i].y,
+                             cl.points[j].x, cl.points[j].y);
+    }
+    return s;
+}
+
+// Vertex index at ~50% arc length forward from index 0 on a closed loop.
+inline int32_t midpointCenterlineIndex(const Centerline &cl)
+{
+    if (cl.count < 1) return 0;
+    if (cl.count < 2) return 0;
+
+    const float lap_len = closedLoopLength(cl);
+    if (lap_len < 1e-6f) return cl.count / 2;
+
+    const float half = 0.5f * lap_len;
+    float acc = 0.f;
+    for (int32_t i = 0; i < cl.count; ++i) {
+        const int32_t j = (i + 1) % cl.count;
+        acc += segmentLength2D(cl.points[i].x, cl.points[i].y,
+                               cl.points[j].x, cl.points[j].y);
+        if (acc >= half) return j;
+    }
+    return cl.count / 2;
+}
+
 inline float signedClosedArcBetween(const Centerline &cl, int32_t i, int32_t j)
 {
     if (cl.count < 2) return 0.f;

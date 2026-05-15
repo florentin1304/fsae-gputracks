@@ -19,6 +19,7 @@ public:
         // Path to the tracks directory (contains track_000000/, track_000001/, …)
         std::string tracksDir;
         uint32_t maxEpisodeLength;
+        uint32_t targetLaps;
         madrona::ExecMode execMode;
         uint32_t numWorlds;
         int gpuID;
@@ -44,6 +45,7 @@ public:
     MGR_EXPORT madrona::py::Tensor centerlineObservationTensor() const;
     MGR_EXPORT madrona::py::Tensor rewardTensor() const;     // [W, 1]  float32
     MGR_EXPORT madrona::py::Tensor doneTensor() const;       // [W, 1]  float32
+    MGR_EXPORT madrona::py::Tensor lapCountTensor() const;   // [W, 1]  uint32
 
 private:
     struct Impl;

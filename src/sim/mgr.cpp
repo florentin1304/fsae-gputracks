@@ -168,6 +168,7 @@ Manager::Impl * Manager::Impl::init(const Config &cfg)
 
     Sim::Config sim_cfg {
         .maxEpisodeLength = cfg.maxEpisodeLength,
+        .targetLaps = cfg.targetLaps,
         .enableViewer = false,
     };
 
@@ -287,6 +288,12 @@ Tensor Manager::rewardTensor() const
 Tensor Manager::doneTensor() const
 {
     return impl_->exportTensor(ExportID::Done, TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
+Tensor Manager::lapCountTensor() const
+{
+    return impl_->exportTensor(ExportID::LapCount, TensorElementType::Int32,
                                {impl_->cfg.numWorlds, 1});
 }
 

@@ -14,6 +14,7 @@ class Engine;
 struct Sim : public madrona::WorldBase {
     struct Config {
         uint32_t maxEpisodeLength;
+        uint32_t targetLaps;
         bool enableViewer;
     };
 
@@ -27,6 +28,7 @@ struct Sim : public madrona::WorldBase {
 
     EpisodeManager *episodeMgr;
     uint32_t maxEpisodeLength;
+    uint32_t targetLaps;
 
     // Handle to the single Map entity in this world (used for resets)
     madrona::Entity mapEntity;
@@ -35,6 +37,10 @@ struct Sim : public madrona::WorldBase {
     float startX;
     float startY;
     float startHeading;
+
+    float midCheckpointX;
+    float midCheckpointY;
+    float checkpointRadius;
 };
 
 class Engine : public ::madrona::CustomContext<Engine, Sim> {

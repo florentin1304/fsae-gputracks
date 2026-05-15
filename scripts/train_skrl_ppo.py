@@ -58,6 +58,12 @@ def main() -> None:
         help="Track data directory (default: repo data/tracks).",
     )
     parser.add_argument("--max-episode-length", type=int, default=600)
+    parser.add_argument(
+        "--target-laps",
+        type=int,
+        default=2,
+        help="Episode ends after this many completed laps (mid then start).",
+    )
     parser.add_argument("--gpu-sim", action="store_true")
     parser.add_argument("--gpu-id", type=int, default=0)
     # PPO KL / learning-rate scheduling
@@ -110,6 +116,7 @@ def main() -> None:
     vec_kw: dict = {
         "num_envs": args.num_envs,
         "max_episode_length": args.max_episode_length,
+        "target_laps": args.target_laps,
         "gpu_sim": args.gpu_sim,
         "gpu_id": args.gpu_id,
     }

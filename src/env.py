@@ -38,6 +38,9 @@ class RacingEnv:
         Defaults to the repo's data/tracks folder.
     max_episode_length : int
         Maximum steps before an episode is forcibly reset (0 = unlimited).
+    target_laps : int
+        Number of completed laps (mid checkpoint, then start/finish) before
+        episode termination.
     gpu_sim : bool
         Use CUDA execution when True, CPU otherwise.
     gpu_id : int
@@ -49,11 +52,13 @@ class RacingEnv:
         num_worlds: int,
         tracks_dir: str = _DEFAULT_TRACKS_DIR,
         max_episode_length: int = 0,
+        target_laps: int = 2,
         gpu_sim: bool = False,
         gpu_id: int = 0,
     ):
         self.num_worlds = num_worlds
         self.tracks_dir = os.path.realpath(tracks_dir)
+        self.target_laps = int(target_laps)
 
         if gpu_sim and not cuda_sim_supported:
             raise RuntimeError(
@@ -67,6 +72,7 @@ class RacingEnv:
         self.sim = RacingSimulator(
             tracks_dir=self.tracks_dir,
             max_episode_length=int(max_episode_length),
+            target_laps=self.target_laps,
             exec_mode=madrona.ExecMode.CUDA if gpu_sim else madrona.ExecMode.CPU,
             num_worlds=int(num_worlds),
             gpu_id=int(gpu_id),
@@ -87,6 +93,7 @@ class RacingEnv:
         )  # [W, 50, 2]  forward, lateral  (next 50 centerline pts in ego frame)
         self.rewards = self.sim.reward_tensor().to_torch()  # [W, 1] float32
         self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
+        self.lap_counts = self.sim.lap_count_tensor().to_torch()  # [W, 1] int32
 
         self._render_handle: Optional[Any] = None
         self._frame_renderers: dict = {}
@@ -94,6 +101,13 @@ class RacingEnv:
     def step(self):
         """Advance all worlds by one timestep."""
         self.sim.step()
+
+    def _lap_count(self, widx: int) -> int:
+        lc = self.lap_counts[widx, 0].detach()
+        if lc.is_cuda:
+            torch.cuda.synchronize()
+            lc = lc.cpu()
+        return int(lc.numpy().reshape(-1)[0])
 
     def _observed_cone_world(self, widx: int):
         """Return an Nx2 float64 array of observed-cone world positions for world *widx*.
@@ -179,6 +193,7 @@ class RacingEnv:
                 ymax=ymax,
                 width=width,
                 height=height,
+                target_laps=self.target_laps,
             )
 
         renderer = self._frame_renderers[key]
@@ -215,6 +230,8 @@ class RacingEnv:
         longitudinal_accel_mps2 = float(ev[1])
         yaw_rate_rad_s = float(ev[3])
 
+        lap = int(self._lap_count(widx))
+
         return renderer.render_frame(
             pos_xy,
             heading,
@@ -224,6 +241,8 @@ class RacingEnv:
             speed_mps=speed_mps,
             longitudinal_accel_mps2=longitudinal_accel_mps2,
             yaw_rate_rad_s=yaw_rate_rad_s,
+            lap=lap,
+            target_laps=self.target_laps,
         )
 
     def start_render(
@@ -298,6 +317,9 @@ class RacingEnv:
         def obs_cones():
             return self._observed_cone_world(widx)
 
+        def lap_count() -> int:
+            return self._lap_count(widx)
+
         title = window_title or f"fsae-gputracks — world {widx}"
 
         self._render_handle = rendering.make_renderer(
@@ -305,6 +327,8 @@ class RacingEnv:
             positions_accessor=position_xy,
             heading_accessor=heading_rad,
             obs_cones_accessor=obs_cones,
+            lap_accessor=lap_count,
+            target_laps=self.target_laps,
             track=track,
             xmin=xmin,
             xmax=xmax,

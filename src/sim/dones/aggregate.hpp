@@ -9,6 +9,7 @@ namespace madsimple {
 inline void aggregateDoneSystem(Engine &ctx,
                                  Reset            &reset,
                                  const StepLimitReached &step_limit,
+                                 LapsComplete           &laps_complete,
                                  const OutOfBounds      &oob,
                                  Position &pos,
                                  Velocity &vel,
@@ -18,10 +19,13 @@ inline void aggregateDoneSystem(Engine &ctx,
                                  BicycleModelState &model_state,
                                  CurStep  &episode_step,
                                  CenterlineProgressState &cl_progress,
+                                 LapProgressState &lap,
+                                 LapCount &lap_count,
                                  Done     &done)
 {
     const bool episode_done =
-        reset.resetNow != 0 || step_limit.v != 0 || oob.v != 0;
+        reset.resetNow != 0 || step_limit.v != 0 || laps_complete.v != 0 ||
+        oob.v != 0;
 
     reset.resetNow = 0;
 
@@ -30,6 +34,7 @@ inline void aggregateDoneSystem(Engine &ctx,
         done.episodeDone = 1.f;
         applySpawnPose(pos, vel, heading, ang_vel, action, model_state, episode_step, cl_progress,
                        sim.startX, sim.startY, sim.startHeading);
+        resetLapState(lap, lap_count, laps_complete);
     } else {
         done.episodeDone = 0.f;
         episode_step.step += 1;

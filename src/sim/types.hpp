@@ -24,6 +24,7 @@ enum class ExportID : uint32_t {
     CenterlineObservation,  // [50,2] float32  forward,lateral  (next 50 centerline pts)
     Reward,
     Done,
+    LapCount,
     NumExports,
 };
 
@@ -125,6 +126,9 @@ struct Agent : public madrona::Archetype<
     BoundaryPenalty,
     ActionDivergencePenalty,
     StepLimitReached,
+    LapProgressState,
+    LapsComplete,
+    LapCount,
     OutOfBounds,
     EgoObservation,
     FrontConesObservation,

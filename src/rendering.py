@@ -29,6 +29,8 @@ _BG = "#0b1b2b"
 _CONE_LEFT = "#2f80ed"
 _CONE_RIGHT = "#f2c94c"
 _CENTERLINE = "#ffffff"
+_CHECKPOINT_MID = "#eb5757"
+_CHECKPOINT_START = "#27ae60"
 _EGO = "#f2994a"
 _EGO_HEAD_LEN = 3.0  # meters, same arrow length as track.py preview
 
@@ -162,6 +164,30 @@ def load_track_arrays(path: str) -> dict[str, np.ndarray]:
     return out
 
 
+def checkpoint_mid_from_centerline(centerline: np.ndarray) -> tuple[float, float]:
+    """World position of the mid-track checkpoint (~50% arc from start)."""
+    cl = np.asarray(centerline, dtype=np.float64)
+    if cl.ndim != 2 or cl.shape[0] < 2:
+        return (float(cl[0, 0]), float(cl[0, 1])) if len(cl) else (0.0, 0.0)
+
+    n = cl.shape[0]
+    seg_lens = np.hypot(np.diff(cl[:, 0], append=cl[0:1, 0]), np.diff(cl[:, 1], append=cl[0:1, 1]))
+    lap_len = float(np.sum(seg_lens))
+    if lap_len < 1e-6:
+        mid_i = n // 2
+        return (float(cl[mid_i, 0]), float(cl[mid_i, 1]))
+
+    half = 0.5 * lap_len
+    acc = 0.0
+    for i in range(n):
+        acc += float(seg_lens[i])
+        if acc >= half:
+            j = (i + 1) % n
+            return (float(cl[j, 0]), float(cl[j, 1]))
+    mid_i = n // 2
+    return (float(cl[mid_i, 0]), float(cl[mid_i, 1]))
+
+
 def bounds_from_track(track: dict[str, np.ndarray], pad: float = 5.0) -> tuple[float, float, float, float]:
     xs: list[np.ndarray] = []
     ys: list[np.ndarray] = []
@@ -202,6 +228,28 @@ def _world_to_screen(
     return np.stack([sx, sy], axis=1).astype(np.int32)
 
 
+def _lap_hud_text(lap: int, target_laps: int) -> str:
+    return f"Lap: {lap} / {target_laps}"
+
+
+def _draw_checkpoint_pygame(
+    surf: Any,
+    xy: np.ndarray,
+    *,
+    color: tuple[int, int, int],
+    size: int,
+) -> None:
+    import pygame
+
+    if len(xy) < 1:
+        return
+    cx, cy = int(xy[0, 0]), int(xy[0, 1])
+    half = max(4, size)
+    pygame.draw.line(surf, color, (cx - half, cy - half), (cx + half, cy + half), 2)
+    pygame.draw.line(surf, color, (cx - half, cy + half), (cx + half, cy - half), 2)
+    pygame.draw.circle(surf, color, (cx, cy), half, 1)
+
+
 def _draw_centerline_pygame(surf: Any, color: tuple[int, int, int], points: np.ndarray, width: int = 1) -> None:
     """Stroke centerline (solid; pygame has no built-in dashes; mpl backend uses '--')."""
     import pygame
@@ -221,6 +269,8 @@ class RealtimeTrackRenderer:
         positions_accessor: Callable[[], tuple[float, float]],
         heading_accessor: Callable[[], float],
         obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
+        lap_accessor: "Callable[[], int] | None" = None,
+        target_laps: int = 2,
         track: dict[str, np.ndarray],
         xmin: float,
         xmax: float,
@@ -235,6 +285,8 @@ class RealtimeTrackRenderer:
         self._pos = positions_accessor
         self._heading = heading_accessor
         self._obs_cones = obs_cones_accessor
+        self._lap = lap_accessor
+        self._target_laps = max(1, int(target_laps))
         self._xmin = xmin
         self._xmax = xmax
         self._ymin = ymin
@@ -260,6 +312,21 @@ class RealtimeTrackRenderer:
             )
         else:
             self._center_scr = np.zeros((0, 2), dtype=np.int32)
+
+        if "centerline" in track and len(track["centerline"]) >= 2:
+            mx, my = checkpoint_mid_from_centerline(track["centerline"])
+            sx, sy = float(track["centerline"][0, 0]), float(track["centerline"][0, 1])
+            self._mid_scr = _world_to_screen(
+                np.array([[mx, my]], dtype=np.float64),
+                xmin, xmax, ymin, ymax, width, height, margin,
+            )
+            self._start_scr = _world_to_screen(
+                np.array([[sx, sy]], dtype=np.float64),
+                xmin, xmax, ymin, ymax, width, height, margin,
+            )
+        else:
+            self._mid_scr = np.zeros((0, 2), dtype=np.int32)
+            self._start_scr = np.zeros((0, 2), dtype=np.int32)
 
         self._stop = threading.Event()
         self._window_closed = threading.Event()
@@ -298,9 +365,13 @@ class RealtimeTrackRenderer:
         c_left = pygame.Color(_CONE_LEFT)
         c_right = pygame.Color(_CONE_RIGHT)
         c_line = (255, 255, 255)
+        c_mid = pygame.Color(_CHECKPOINT_MID)
+        c_start = pygame.Color(_CHECKPOINT_START)
         c_ego = pygame.Color(_EGO)
 
         cone_radius = max(2, self._w // 200)
+        chk_size = max(6, cone_radius * 2)
+        font = pygame.font.SysFont(None, max(18, self._w // 28))
 
         while not self._stop.is_set():
             for ev in pygame.event.get():
@@ -317,6 +388,11 @@ class RealtimeTrackRenderer:
 
             if len(self._center_scr) >= 2:
                 _draw_centerline_pygame(screen, c_line, self._center_scr, width=1)
+
+            if len(self._start_scr) > 0:
+                _draw_checkpoint_pygame(screen, self._start_scr, color=c_start, size=chk_size)
+            if len(self._mid_scr) > 0:
+                _draw_checkpoint_pygame(screen, self._mid_scr, color=c_mid, size=chk_size)
 
             x, y = self._pos()
             theta = self._heading()
@@ -389,6 +465,10 @@ class RealtimeTrackRenderer:
                             2,
                         )
 
+            lap = self._lap() if self._lap is not None else 0
+            hud = font.render(_lap_hud_text(lap, self._target_laps), True, (255, 255, 255))
+            screen.blit(hud, (12, 12))
+
             pygame.display.flip()
             clock.tick(self._fps)
 
@@ -405,6 +485,8 @@ class MplTrackRenderer:
         positions_accessor: Callable[[], tuple[float, float]],
         heading_accessor: Callable[[], float],
         obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
+        lap_accessor: "Callable[[], int] | None" = None,
+        target_laps: int = 2,
         track: dict[str, np.ndarray],
         xmin: float,
         xmax: float,
@@ -418,6 +500,8 @@ class MplTrackRenderer:
         self._pos = positions_accessor
         self._heading = heading_accessor
         self._obs_cones = obs_cones_accessor
+        self._lap = lap_accessor
+        self._target_laps = max(1, int(target_laps))
         self._track = track
         self._xmin = xmin
         self._xmax = xmax
@@ -485,8 +569,25 @@ class MplTrackRenderer:
                 alpha=0.9,
                 zorder=1,
             )
+            if len(tr["centerline"]) >= 2:
+                mx, my = checkpoint_mid_from_centerline(tr["centerline"])
+                sx, sy = float(tr["centerline"][0, 0]), float(tr["centerline"][0, 1])
+                ax.scatter([sx], [sy], marker="o", s=90, c=_CHECKPOINT_START, zorder=4)
+                ax.scatter([mx], [my], marker="X", s=110, c=_CHECKPOINT_MID, zorder=4)
         ax.set_xlim(self._xmin, self._xmax)
         ax.set_ylim(self._ymin, self._ymax)
+
+        lap_hud = ax.text(
+            0.02,
+            0.98,
+            _lap_hud_text(0, self._target_laps),
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=10,
+            color="white",
+            zorder=10,
+        )
 
         ego_poly = Polygon(_ego_rect_world(0.0, 0.0, 0.0), closed=True, facecolor=_EGO, edgecolor="none", zorder=6)
         ax.add_patch(ego_poly)
@@ -528,6 +629,8 @@ class MplTrackRenderer:
                     obs_scatter.set_visible(True)
                 else:
                     obs_scatter.set_visible(False)
+            lap = self._lap() if self._lap is not None else 0
+            lap_hud.set_text(_lap_hud_text(lap, self._target_laps))
             fig.canvas.draw_idle()
             fig.canvas.flush_events()
             time.sleep(dt)
@@ -570,6 +673,7 @@ class FrameRenderer:
         ymax: float,
         width: int = 640,
         height: int = 640,
+        target_laps: int = 2,
     ) -> None:
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
@@ -577,6 +681,7 @@ class FrameRenderer:
         from matplotlib.patches import Polygon
         from matplotlib.patches import FancyArrowPatch
 
+        self._target_laps = max(1, int(target_laps))
         panel_w = max(1, int(round(height * _EGO_PANEL_WIDTH_FRAC_OF_H)))
         self._map_width = int(width)
         self._panel_width = int(panel_w)
@@ -663,6 +768,23 @@ class FrameRenderer:
             cl = track["centerline"]
             ax_map.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.9, zorder=1)
             ax_ego.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.65, zorder=1)
+            if len(cl) >= 2:
+                mx, my = checkpoint_mid_from_centerline(cl)
+                sx, sy = float(cl[0, 0]), float(cl[0, 1])
+                ax_map.scatter([sx], [sy], marker="o", s=70, c=_CHECKPOINT_START, zorder=4)
+                ax_map.scatter([mx], [my], marker="X", s=90, c=_CHECKPOINT_MID, zorder=4)
+
+        self._lap_hud = ax_map.text(
+            0.02,
+            0.98,
+            _lap_hud_text(0, self._target_laps),
+            transform=ax_map.transAxes,
+            ha="left",
+            va="top",
+            fontsize=11,
+            color="white",
+            zorder=10,
+        )
 
         self._ego_poly_map = Polygon(_ego_rect_world(0.0, 0.0, 0.0), closed=True, facecolor=_EGO, edgecolor="none", zorder=6)
         ax_map.add_patch(self._ego_poly_map)
@@ -780,6 +902,8 @@ class FrameRenderer:
         speed_mps: float | None = None,
         longitudinal_accel_mps2: float | None = None,
         yaw_rate_rad_s: float | None = None,
+        lap: int = 0,
+        target_laps: int | None = None,
     ) -> np.ndarray:
         """Draw ego and optionally highlight observed cones; return (H, W, 3) uint8 RGB.
 
@@ -796,6 +920,9 @@ class FrameRenderer:
         """
         x, y = pos_xy
         th = heading_rad
+
+        tgt = self._target_laps if target_laps is None else max(1, int(target_laps))
+        self._lap_hud.set_text(_lap_hud_text(int(lap), tgt))
 
         poly = _ego_rect_world(x, y, th)
         tip = (x + _EGO_HEAD_LEN * math.cos(th), y + _EGO_HEAD_LEN * math.sin(th))
@@ -887,6 +1014,8 @@ def make_renderer(
     positions_accessor: Callable[[], tuple[float, float]],
     heading_accessor: Callable[[], float],
     obs_cones_accessor: "Callable[[], np.ndarray] | None" = None,
+    lap_accessor: "Callable[[], int] | None" = None,
+    target_laps: int = 2,
     track: dict[str, np.ndarray],
     xmin: float,
     xmax: float,
@@ -904,6 +1033,8 @@ def make_renderer(
             positions_accessor=positions_accessor,
             heading_accessor=heading_accessor,
             obs_cones_accessor=obs_cones_accessor,
+            lap_accessor=lap_accessor,
+            target_laps=target_laps,
             track=track,
             xmin=xmin,
             xmax=xmax,
@@ -920,6 +1051,8 @@ def make_renderer(
             positions_accessor=positions_accessor,
             heading_accessor=heading_accessor,
             obs_cones_accessor=obs_cones_accessor,
+            lap_accessor=lap_accessor,
+            target_laps=target_laps,
             track=track,
             xmin=xmin,
             xmax=xmax,

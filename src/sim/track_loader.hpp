@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map/map.hpp"
+#include "utils/centerline_arc.hpp"
 
 #include <madrona/crash.hpp>
 #include <madrona/json.hpp>
@@ -105,6 +106,25 @@ inline MapData loadTrack(const std::string &tracks_dir, uint32_t track_index)
         float dx = map.centerline[1].x - map.centerline[0].x;
         float dy = map.centerline[1].y - map.centerline[0].y;
         map.startHeading = std::atan2(dy, dx);
+
+        Centerline cl{};
+        cl.count = map.numCenterlinePoints;
+        for (int32_t i = 0; i < cl.count; ++i) {
+            cl.points[i] = map.centerline[i];
+        }
+
+        const int32_t mid_i = utils::midpointCenterlineIndex(cl);
+        map.midCheckpointX = cl.points[mid_i].x;
+        map.midCheckpointY = cl.points[mid_i].y;
+
+        const float lap_len = utils::closedLoopLength(cl);
+        map.checkpointRadius = 0.04f * lap_len;
+        if (map.checkpointRadius < 3.f) map.checkpointRadius = 3.f;
+        if (map.checkpointRadius > 8.f) map.checkpointRadius = 8.f;
+    } else {
+        map.midCheckpointX = map.startX;
+        map.midCheckpointY = map.startY;
+        map.checkpointRadius = 5.f;
     }
 
     return map;
