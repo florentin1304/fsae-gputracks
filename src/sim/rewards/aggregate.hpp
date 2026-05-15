@@ -6,13 +6,19 @@ namespace madsimple {
 
 class Engine;
 
+// Task-graph join after the three parallel reward terms are computed.
+// Reads all term components (establishing dependencies) but does not combine
+// them here — the weighted sum is applied in Python from exported term tensors.
 inline void aggregateRewardSystem(Engine &,
                                    const ProgressReward &progress,
                                    const BoundaryPenalty &boundary,
                                    const ActionDivergencePenalty &action_div,
                                    Reward &reward)
 {
-    reward.r = progress.r + boundary.r + action_div.r;
+    (void)progress;
+    (void)boundary;
+    (void)action_div;
+    reward.r = 0.f;
 }
 
 }

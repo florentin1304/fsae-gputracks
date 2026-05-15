@@ -43,7 +43,9 @@ public:
     MGR_EXPORT madrona::py::Tensor frontConesObservationTensor() const;
     // [W, 50, 2]  next 50 centerline points in ego frame: forward, lateral
     MGR_EXPORT madrona::py::Tensor centerlineObservationTensor() const;
-    MGR_EXPORT madrona::py::Tensor rewardTensor() const;     // [W, 1]  float32
+    MGR_EXPORT madrona::py::Tensor progressRewardTensor() const;          // [W, 1]
+    MGR_EXPORT madrona::py::Tensor boundaryPenaltyTensor() const;       // [W, 1]
+    MGR_EXPORT madrona::py::Tensor actionDivergencePenaltyTensor() const; // [W, 1]
     MGR_EXPORT madrona::py::Tensor doneTensor() const;       // [W, 1]  float32
     MGR_EXPORT madrona::py::Tensor lapCountTensor() const;   // [W, 1]  uint32
 

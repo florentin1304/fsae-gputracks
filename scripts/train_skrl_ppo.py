@@ -60,7 +60,12 @@ def main(cfg: TrainConfig) -> None:
 
     set_seed(cfg.rl.seed)
 
-    env = RacingSkrlTorchWrapper(instantiate(cfg.sim))
+    env = RacingSkrlTorchWrapper(
+        instantiate(
+            cfg.sim,
+            reward_weights=cfg.rl.reward.as_sequence(),
+        )
+    )
 
     if cfg.rl.video.enabled:
         run_name = cfg.rl.video.run_name or f"run_{time.strftime('%Y%m%d_%H%M%S')}"

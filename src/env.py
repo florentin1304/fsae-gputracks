@@ -91,12 +91,27 @@ class RacingEnv:
         self.centerline_obs = (
             self.sim.centerline_observation_tensor().to_torch()
         )  # [W, 50, 2]  forward, lateral  (next 50 centerline pts in ego frame)
-        self.rewards = self.sim.reward_tensor().to_torch()  # [W, 1] float32
+        self.progress_reward = self.sim.progress_reward_tensor().to_torch()  # [W, 1]
+        self.boundary_penalty = self.sim.boundary_penalty_tensor().to_torch()  # [W, 1]
+        self.action_divergence_penalty = (
+            self.sim.action_divergence_penalty_tensor().to_torch()
+        )  # [W, 1]
         self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
         self.lap_counts = self.sim.lap_count_tensor().to_torch()  # [W, 1] int32
 
         self._render_handle: Optional[Any] = None
         self._frame_renderers: dict = {}
+
+    def reward_terms(self) -> torch.Tensor:
+        """Per-term simulator measurements ``[num_worlds, 3]`` (progress, boundary, action_divergence)."""
+        return torch.cat(
+            (
+                self.progress_reward,
+                self.boundary_penalty,
+                self.action_divergence_penalty,
+            ),
+            dim=-1,
+        )
 
     def step(self):
         """Advance all worlds by one timestep."""

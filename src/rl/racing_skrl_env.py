@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any
+from typing import Any, Sequence
 
 import gymnasium as gym
 import torch
@@ -12,6 +12,7 @@ from skrl.envs.wrappers.torch.base import Wrapper
 from skrl.utils.spaces.torch import flatten_tensorized_space, tensorize_space, unflatten_tensorized_space
 
 from env import RacingEnv
+from .reward import WeightedReward
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
@@ -39,6 +40,7 @@ class RacingMadronaTorchEnv:
         target_laps: int = 2,
         gpu_sim: bool = False,
         gpu_id: int = 0,
+        reward_weights: Sequence[float] = (1.0, 1.0, 1.0),
     ) -> None:
         if num_envs < 1:
             raise ValueError("num_envs must be >= 1")
@@ -59,6 +61,9 @@ class RacingMadronaTorchEnv:
 
         dev = self._race.actions.device
         self.device = dev if isinstance(dev, torch.device) else torch.device(str(dev))
+        self._reward = WeightedReward.from_sequence(
+            reward_weights, device=self.device
+        )
 
         self.single_observation_space = gym.spaces.Box(
             low=-float("inf"),
@@ -103,8 +108,9 @@ class RacingMadronaTorchEnv:
         self._race.actions.copy_(actions)
         self._race.step()
 
-        obs = self._obs_tensor().clone()    
-        rewards = self._race.rewards[:, 0].detach().unsqueeze(-1).float().clone()
+        obs = self._obs_tensor().clone()
+        terms = self._race.reward_terms()
+        rewards = self._reward(terms)
         terminated = (self._race.dones[:, 0] > 0.5).detach().unsqueeze(-1).clone()
         truncated = torch.zeros(self.num_envs, 1, dtype=torch.bool, device=terminated.device).clone()
         return obs, rewards, terminated, truncated, {}

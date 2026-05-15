@@ -138,9 +138,10 @@ export PYTHONPATH="${PWD}/build:${PWD}/src"
 python scripts/train_skrl_ppo.py
 python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=10000 sim.num_envs=4
 python scripts/train_skrl_ppo.py sim.target_laps=3 rl/video=enabled rl.ppo.learning_rate=3e-5
+python scripts/train_skrl_ppo.py rl.reward.progress=2.0 rl.reward.boundary=0.5
 ```
 
-**Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video. Presets `rl/ppo=kl_adaptive`, `rl/video=enabled` (slash selects a config group; dot overrides a field, e.g. `rl.ppo.learning_rate=3e-5`). See **Running on GPU** above for build and verification steps.
+**Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video, [`reward` weights](src/config/reward_config.py). The simulator exports per-term measurements (`progress`, `boundary`, `action_divergence`); Python applies `rl.reward.*` weights and sums them (see [`src/rl/reward.py`](src/rl/reward.py)). Presets `rl/ppo=kl_adaptive`, `rl/video=enabled`. See **Running on GPU** above for build and verification steps.
 
 ### Generating random tracks
 

@@ -18,7 +18,7 @@ inline void actionDivergencePenaltySystem(Engine &,
     const float dsteer = fabsf(action.steering - out.prev_steering);
     const float daccel = fabsf(action.acceleration - out.prev_acceleration);
 
-    out.r = -0.1f * (dsteer + daccel);
+    out.r = dsteer + daccel;
 
     // Update for next frame.
     out.prev_steering = action.steering;

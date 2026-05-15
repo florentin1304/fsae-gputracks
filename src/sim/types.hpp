@@ -22,7 +22,9 @@ enum class ExportID : uint32_t {
     EgoObservation,         // [4]  float32  speed, acceleration, steering, yaw_rate
     FrontConesObservation,  // [10,4] float32  forward,lateral,dist,side
     CenterlineObservation,  // [50,2] float32  forward,lateral  (next 50 centerline pts)
-    Reward,
+    ProgressReward,         // [W, 1]  float32  (weighted sum in Python)
+    BoundaryPenalty,        // [W, 1]  float32
+    ActionDivergencePenalty,// [W, 1]  float32
     Done,
     LapCount,
     NumExports,

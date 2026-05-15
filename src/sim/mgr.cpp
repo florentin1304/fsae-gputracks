@@ -279,9 +279,22 @@ Tensor Manager::centerlineObservationTensor() const
                                {impl_->cfg.numWorlds, kObsCenterlinePoints, 2});
 }
 
-Tensor Manager::rewardTensor() const
+Tensor Manager::progressRewardTensor() const
 {
-    return impl_->exportTensor(ExportID::Reward, TensorElementType::Float32,
+    return impl_->exportTensor(ExportID::ProgressReward, TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
+Tensor Manager::boundaryPenaltyTensor() const
+{
+    return impl_->exportTensor(ExportID::BoundaryPenalty, TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
+Tensor Manager::actionDivergencePenaltyTensor() const
+{
+    return impl_->exportTensor(ExportID::ActionDivergencePenalty,
+                               TensorElementType::Float32,
                                {impl_->cfg.numWorlds, 1});
 }
 

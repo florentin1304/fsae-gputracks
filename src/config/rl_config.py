@@ -12,6 +12,8 @@ from typing import Any, Optional
 from hydra.core.config_store import ConfigStore
 from omegaconf import MISSING
 
+from .reward_config import RewardWeightsConfig
+
 
 @dataclass
 class PolicyNetConfig:
@@ -85,6 +87,7 @@ class RLConfig:
             {"model": "default"},
             {"trainer": "default"},
             {"video": "disabled"},
+            {"reward": "default"},
             "_self_",
         ]
     )
@@ -93,10 +96,14 @@ class RLConfig:
     model: ModelConfig = MISSING
     trainer: TrainerConfig = MISSING
     video: VideoConfig = MISSING
+    reward: RewardWeightsConfig = MISSING
 
 
 def register_rl_configs(cs: ConfigStore) -> None:
+    from .reward_config import register_reward_configs
+
     cs.store(group="rl", name="default", node=RLConfig)
+    register_reward_configs(cs)
     cs.store(group="rl/ppo", name="default", node=PPOConfig, package="rl.ppo")
     cs.store(
         group="rl/ppo",

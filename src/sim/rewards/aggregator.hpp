@@ -12,16 +12,21 @@ namespace madsimple {
 
 inline void registerRewardTypes(madrona::ECSRegistry &registry)
 {
-    registry.registerComponent<Reward>();
     registry.registerComponent<CenterlineProgressState>();
     registry.registerComponent<ProgressReward>();
     registry.registerComponent<BoundaryPenalty>();
     registry.registerComponent<ActionDivergencePenalty>();
+    registry.registerComponent<Reward>();
 }
 
 inline void exportRewardTensors(madrona::ECSRegistry &registry)
 {
-    registry.exportColumn<Agent, Reward>((uint32_t)ExportID::Reward);
+    registry.exportColumn<Agent, ProgressReward>(
+        (uint32_t)ExportID::ProgressReward);
+    registry.exportColumn<Agent, BoundaryPenalty>(
+        (uint32_t)ExportID::BoundaryPenalty);
+    registry.exportColumn<Agent, ActionDivergencePenalty>(
+        (uint32_t)ExportID::ActionDivergencePenalty);
 }
 
 inline madrona::TaskGraphNodeID addRewardStage(

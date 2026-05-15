@@ -50,7 +50,10 @@ NB_MODULE(_madrona_fsae_tracks_cpp, m) {
              &Manager::frontConesObservationTensor)
         .def("centerline_observation_tensor",
              &Manager::centerlineObservationTensor)
-        .def("reward_tensor",    &Manager::rewardTensor)
+        .def("progress_reward_tensor", &Manager::progressRewardTensor)
+        .def("boundary_penalty_tensor", &Manager::boundaryPenaltyTensor)
+        .def("action_divergence_penalty_tensor",
+             &Manager::actionDivergencePenaltyTensor)
         .def("done_tensor",      &Manager::doneTensor)
         .def("lap_count_tensor", &Manager::lapCountTensor)
     ;
