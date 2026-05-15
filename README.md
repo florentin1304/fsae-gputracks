@@ -120,12 +120,12 @@ Physics can run on the GPU via Madrona’s MWGPU backend. You need a CUDA-enable
 
    `RacingEnv(..., gpu_sim=True)` with `cuda_sim_supported=False` raises a clear error — rebuild first.
 
-3. **Training (SKRL)** — pass `--gpu-sim` so Madrona and the policy use the same device:
+3. **Training (SKRL)** — Hydra structured configs in [`src/config/`](src/config/): [`sim`](src/config/sim_config.py) (Madrona), [`rl`](src/config/rl_config.py) (SKRL), [`train`](src/config/train_config.py) (root):
 
    ```bash
    pip install -r requirements-rl.txt
    export PYTHONPATH="${PWD}/build:${PWD}/src"
-   python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4 --gpu-sim --gpu-id 0
+   python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=10000 sim.num_envs=4
    ```
 
 ### Reinforcement learning (SKRL)
@@ -135,10 +135,12 @@ After building the extension, install RL dependencies and run PPO training. The 
 ```bash
 pip install -r requirements-rl.txt
 export PYTHONPATH="${PWD}/build:${PWD}/src"
-python scripts/train_skrl_ppo.py --timesteps 10000 --num-envs 4 --gpu-sim --gpu-id 0
+python scripts/train_skrl_ppo.py
+python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=10000 sim.num_envs=4
+python scripts/train_skrl_ppo.py sim.target_laps=3 rl/video=enabled rl.ppo.learning_rate=3e-5
 ```
 
-Use `--target-laps N` to set how many laps end an episode (default `2`). Omit `--gpu-sim` for CPU simulation. See **Running on GPU** above for build and verification steps.
+**Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video. Presets `rl/ppo=kl_adaptive`, `rl/video=enabled` (slash selects a config group; dot overrides a field, e.g. `rl.ppo.learning_rate=3e-5`). See **Running on GPU** above for build and verification steps.
 
 ### Generating random tracks
 

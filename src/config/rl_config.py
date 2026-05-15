@@ -1,0 +1,135 @@
+"""Reinforcement-learning settings (SKRL PPO, networks, trainer, logging).
+
+Hydra presets use slash syntax (e.g. ``rl/ppo=kl_adaptive``, ``rl/video=enabled``);
+field overrides use dots (e.g. ``rl.ppo.learning_rate=3e-5``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Optional
+
+from hydra.core.config_store import ConfigStore
+from omegaconf import MISSING
+
+
+@dataclass
+class PolicyNetConfig:
+    name: str = "net"
+    input: str = "observations"
+    layers: list[int] = field(default_factory=lambda: [256, 256, 2])
+    activations: list[str] = field(default_factory=lambda: ["tanh", "tanh", "tanh"])
+
+
+@dataclass
+class ValueNetConfig:
+    name: str = "net"
+    input: str = "observations"
+    layers: list[int] = field(default_factory=lambda: [256, 256, 1])
+    activations: list[str] = field(default_factory=lambda: ["tanh", "tanh", ""])
+
+
+@dataclass
+class ModelConfig:
+    clip_actions: bool = True
+    initial_log_std: float = -2.12
+    policy: PolicyNetConfig = field(default_factory=PolicyNetConfig)
+    value: ValueNetConfig = field(default_factory=ValueNetConfig)
+
+
+@dataclass
+class LearningRateSchedulerKwargs:
+    kl_threshold: float = 0.02
+    lr_factor: float = 1.01
+
+
+@dataclass
+class PPOConfig:
+    rollouts: int = 16
+    learning_epochs: int = 1
+    mini_batches: int = 16
+    discount_factor: float = 0.99
+    gae_lambda: float = 0.95
+    learning_rate: float = 1e-5
+    kl_threshold: float = 0.02
+    learning_rate_scheduler: Optional[str] = None
+    learning_rate_scheduler_kwargs: Optional[LearningRateSchedulerKwargs] = None
+    random_timesteps: int = 0
+    learning_starts: int = 0
+    grad_norm_clip: float = 0.5
+    entropy_loss_scale: float = 0.01
+
+
+@dataclass
+class TrainerConfig:
+    timesteps: int = 10_000
+    headless: bool = True
+
+
+@dataclass
+class VideoConfig:
+    enabled: bool = False
+    run_name: str = ""
+    record_every: int = 2500
+    record_length: int = 500
+    record_fps: int = 20
+
+
+@dataclass
+class RLConfig:
+    """SKRL training stack (agent, models, run loop, optional video logging)."""
+
+    defaults: list[Any] = field(
+        default_factory=lambda: [
+            {"ppo": "default"},
+            {"model": "default"},
+            {"trainer": "default"},
+            {"video": "disabled"},
+            "_self_",
+        ]
+    )
+    seed: int = 0
+    ppo: PPOConfig = MISSING
+    model: ModelConfig = MISSING
+    trainer: TrainerConfig = MISSING
+    video: VideoConfig = MISSING
+
+
+def register_rl_configs(cs: ConfigStore) -> None:
+    cs.store(group="rl", name="default", node=RLConfig)
+    cs.store(group="rl/ppo", name="default", node=PPOConfig, package="rl.ppo")
+    cs.store(
+        group="rl/ppo",
+        name="kl_adaptive",
+        node=PPOConfig(
+            kl_threshold=0.02,
+            learning_rate_scheduler="skrl.resources.schedulers.torch.KLAdaptiveLR",
+            learning_rate_scheduler_kwargs=LearningRateSchedulerKwargs(
+                kl_threshold=0.02,
+                lr_factor=1.01,
+            ),
+        ),
+        package="rl.ppo",
+    )
+    cs.store(group="rl/model", name="default", node=ModelConfig, package="rl.model")
+    cs.store(
+        group="rl/trainer", name="default", node=TrainerConfig, package="rl.trainer"
+    )
+    cs.store(
+        group="rl/video",
+        name="disabled",
+        node=VideoConfig(enabled=False),
+        package="rl.video",
+    )
+    cs.store(
+        group="rl/video",
+        name="enabled",
+        node=VideoConfig(
+            enabled=True,
+            run_name="",
+            record_every=2500,
+            record_length=500,
+            record_fps=20,
+        ),
+        package="rl.video",
+    )

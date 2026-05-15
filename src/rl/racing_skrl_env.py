@@ -34,7 +34,7 @@ class RacingMadronaTorchEnv:
         self,
         num_envs: int,
         *,
-        tracks_dir: str = _DEFAULT_TRACKS_DIR,
+        tracks_dir: str | None = None,
         max_episode_length: int = 0,
         target_laps: int = 2,
         gpu_sim: bool = False,
@@ -43,7 +43,9 @@ class RacingMadronaTorchEnv:
         if num_envs < 1:
             raise ValueError("num_envs must be >= 1")
 
-        self._tracks_dir = os.path.realpath(tracks_dir)
+        self._tracks_dir = os.path.realpath(
+            tracks_dir if tracks_dir else _DEFAULT_TRACKS_DIR
+        )
         self._race = RacingEnv(
             num_worlds=num_envs,
             tracks_dir=self._tracks_dir,

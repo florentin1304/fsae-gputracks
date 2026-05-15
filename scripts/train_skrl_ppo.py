@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
 """
-Train PPO (SKRL) on the batched Madrona racing environment (torch tensors end-to-end; use ``--gpu-sim`` for CUDA sim).
+Train PPO (SKRL) on the batched Madrona racing environment (torch tensors end-to-end).
 
 Requires a built Python extension ``_madrona_fsae_tracks_cpp`` and ``PYTHONPATH`` including
 ``build/`` and ``src/`` (this script prepends them like ``run_straight_demo.py``).
 
-Example:
+Configuration uses Hydra structured configs (dataclasses, no YAML) in ``config/``:
+  - ``sim`` — Madrona worlds, tracks, episode limits, GPU sim  (``config.sim_config``)
+  - ``rl``  — SKRL PPO, policy/value nets, trainer, video     (``config.rl_config``)
+
+Examples:
 
     pip install -r requirements-rl.txt
-    python scripts/train_skrl_ppo.py --timesteps 4096 --num-envs 4 --gpu-sim
+    python scripts/train_skrl_ppo.py
+    python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=4096
+    python scripts/train_skrl_ppo.py sim.num_envs=8 sim.gpu_sim=true rl/video=enabled
+    python scripts/train_skrl_ppo.py rl/ppo=kl_adaptive rl.ppo.learning_rate=3e-5
 """
 # CUDA_HOME=/usr/local/cuda bash scripts/rebuild.sh
 
 
 from __future__ import annotations
 
-import argparse
-import os
 import sys
 import time
 from pathlib import Path
+
+import hydra
+from hydra.utils import get_class, instantiate
+from omegaconf import OmegaConf
 
 
 def _prepend_repo_paths() -> Path:
@@ -29,175 +38,79 @@ def _prepend_repo_paths() -> Path:
     return repo
 
 
-def main() -> None:
-    repo = _prepend_repo_paths()
+_prepend_repo_paths()
+
+from config.train_config import TrainConfig  # noqa: E402
+
+
+@hydra.main(version_base=None, config_path=None, config_name="config")
+def main(cfg: TrainConfig) -> None:
+    repo = Path(__file__).resolve().parent.parent
 
     from skrl.agents.torch.ppo import PPO
     from skrl.memories.torch import RandomMemory
-    from skrl.resources.schedulers.torch import KLAdaptiveLR
     from skrl.trainers.torch import SequentialTrainer
     from skrl.utils import set_seed
     from skrl.utils.model_instantiators.torch import deterministic_model, gaussian_model
 
-    from rl.racing_skrl_env import RacingMadronaTorchEnv, RacingSkrlTorchWrapper
+    from rl.racing_skrl_env import RacingSkrlTorchWrapper
     from rl.wrappers import VideoRecordingWrapper
 
-    parser = argparse.ArgumentParser(description="SKRL PPO on fsae-gputracks.")
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--timesteps", type=int, default=10_000)
-    parser.add_argument(
-        "--num-envs",
-        type=int,
-        default=4,
-        help="Parallel worlds in one Madrona RacingEnv batch.",
-    )
-    parser.add_argument(
-        "--tracks-dir",
-        type=str,
-        default="",
-        help="Track data directory (default: repo data/tracks).",
-    )
-    parser.add_argument("--max-episode-length", type=int, default=600)
-    parser.add_argument(
-        "--target-laps",
-        type=int,
-        default=2,
-        help="Episode ends after this many completed laps (mid then start).",
-    )
-    parser.add_argument("--gpu-sim", action="store_true")
-    parser.add_argument("--gpu-id", type=int, default=0)
-    # PPO KL / learning-rate scheduling
-    parser.add_argument(
-        "--kl-threshold",
-        type=float,
-        default=0.02,
-        help=(
-            "KL divergence threshold used for PPO early stopping and "
-            "KLAdaptiveLR learning-rate scheduling."
-        ),
-    )
-    # Video recording
-    parser.add_argument(
-        "--record-video",
-        action="store_true",
-        help="Wrap env with VideoRecordingWrapper to save periodic clips.",
-    )
-    parser.add_argument(
-        "--run-name",
-        type=str,
-        default="",
-        help=(
-            "Run name used for log directory data/logs/{run_name}/ "
-            "(default: auto-generated timestamp)."
-        ),
-    )
-    parser.add_argument(
-        "--record-every",
-        type=int,
-        default=2500,
-        help="Record a clip every N env.step() calls (default: 500).",
-    )
-    parser.add_argument(
-        "--record-length",
-        type=int,
-        default=500,
-        help="Number of frames per clip (default: 100).",
-    )
-    parser.add_argument(
-        "--record-fps",
-        type=int,
-        default=20,
-        help="Frames-per-second of recorded video (default: 15).",
-    )
-    args = parser.parse_args()
+    print(OmegaConf.to_yaml(OmegaConf.structured(cfg)))
 
-    set_seed(args.seed)
+    set_seed(cfg.rl.seed)
 
-    vec_kw: dict = {
-        "num_envs": args.num_envs,
-        "max_episode_length": args.max_episode_length,
-        "target_laps": args.target_laps,
-        "gpu_sim": args.gpu_sim,
-        "gpu_id": args.gpu_id,
-    }
-    if args.tracks_dir:
-        vec_kw["tracks_dir"] = args.tracks_dir
+    env = RacingSkrlTorchWrapper(instantiate(cfg.sim))
 
-    env = RacingSkrlTorchWrapper(RacingMadronaTorchEnv(**vec_kw))
-
-    if args.record_video:
-        run_name = args.run_name or f"run_{time.strftime('%Y%m%d_%H%M%S')}"
+    if cfg.rl.video.enabled:
+        run_name = cfg.rl.video.run_name or f"run_{time.strftime('%Y%m%d_%H%M%S')}"
         run_dir = str(repo / "data" / "logs" / run_name)
         env = VideoRecordingWrapper(
             env,
             run_dir=run_dir,
-            record_every=args.record_every,
-            record_length=args.record_length,
-            fps=args.record_fps,
+            record_every=cfg.rl.video.record_every,
+            record_length=cfg.rl.video.record_length,
+            fps=cfg.rl.video.record_fps,
         )
         print(
             f"[VideoRecorder] run={run_name!r}  logs → {run_dir}\n"
-            f"                clip every {args.record_every} steps, "
-            f"{args.record_length} frames @ {args.record_fps} fps"
+            f"                clip every {cfg.rl.video.record_every} steps, "
+            f"{cfg.rl.video.record_length} frames @ {cfg.rl.video.record_fps} fps"
         )
 
     device = env.device
+    policy_net = OmegaConf.to_container(cfg.rl.model.policy, resolve=True)
+    value_net = OmegaConf.to_container(cfg.rl.model.value, resolve=True)
+
     models = {
         "policy": gaussian_model(
             observation_space=env.observation_space,
             state_space=env.state_space,
             action_space=env.action_space,
             device=device,
-            clip_actions=True,
-            initial_log_std=-2.12,
-            network=[
-                {
-                    "name": "net",
-                    "input": "observations",
-                    "layers": [256, 256, 2],
-                    "activations": ["tanh", "tanh", "tanh"],
-                },
-            ],
+            clip_actions=cfg.rl.model.clip_actions,
+            initial_log_std=cfg.rl.model.initial_log_std,
+            network=[policy_net],
         ),
         "value": deterministic_model(
             observation_space=env.observation_space,
             state_space=env.state_space,
             action_space=env.action_space,
             device=device,
-            network=[
-                {
-                    "name": "net",
-                    "input": "observations",
-                    "layers": [256, 256, 1],
-                    "activations": ["tanh", "tanh", ""],
-                },
-            ],
+            network=[value_net],
         ),
     }
 
-    cfg = {
-        "rollouts": 16,
-        "learning_epochs": 1,
-        "mini_batches": 16,
-        "discount_factor": 0.99,
-        "gae_lambda": 0.95,
-        "learning_rate": 1e-5,
-        # Early stop PPO update epochs if the policy moves too far
-        # "kl_threshold": args.kl_threshold,
-        # Adapt learning rate based on observed KL divergence
-        # "learning_rate_scheduler": KLAdaptiveLR,
-        # "learning_rate_scheduler_kwargs": {
-        #     "kl_threshold": args.kl_threshold,
-        #     "lr_factor": 1.01,
-        # },
-        "random_timesteps": 0,
-        "learning_starts": 0,
-        "grad_norm_clip": 0.5,
-        "entropy_loss_scale": 0.01,
-    }
+    agent_cfg = OmegaConf.to_container(cfg.rl.ppo, resolve=True)
+    sched = agent_cfg.pop("learning_rate_scheduler", None)
+    if sched is not None:
+        agent_cfg["learning_rate_scheduler"] = get_class(sched)
+    sched_kw = agent_cfg.pop("learning_rate_scheduler_kwargs", None)
+    if sched_kw is not None:
+        agent_cfg["learning_rate_scheduler_kwargs"] = sched_kw
 
     memory = RandomMemory(
-        memory_size=cfg["rollouts"],
+        memory_size=agent_cfg["rollouts"],
         num_envs=env.num_envs,
         device=device,
     )
@@ -209,16 +122,13 @@ def main() -> None:
         state_space=env.state_space,
         action_space=env.action_space,
         device=device,
-        cfg=cfg,
+        cfg=agent_cfg,
     )
 
     trainer = SequentialTrainer(
         env=env,
         agents=agent,
-        cfg={
-            "timesteps": args.timesteps,
-            "headless": True,
-        },
+        cfg=OmegaConf.to_container(cfg.rl.trainer, resolve=True),
     )
     trainer.train()
     env.close()
