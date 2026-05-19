@@ -24,6 +24,10 @@ public:
         madrona::ExecMode execMode;
         uint32_t numWorlds;
         int gpuID;
+        float coneRadius;
+        float vehicleLength;
+        float vehicleWidth;
+        float vehicleRearOverhang;
     };
 
     MGR_EXPORT Manager(const Config &cfg);
@@ -46,6 +50,7 @@ public:
     MGR_EXPORT madrona::py::Tensor progressRewardTensor() const;
     MGR_EXPORT madrona::py::Tensor boundaryPenaltyTensor() const;
     MGR_EXPORT madrona::py::Tensor actionDivergencePenaltyTensor() const;
+    MGR_EXPORT madrona::py::Tensor coneCollisionPenaltyTensor() const;
     MGR_EXPORT madrona::py::Tensor stepLimitReachedTensor() const;
     MGR_EXPORT madrona::py::Tensor lapsCompleteTensor() const;
     MGR_EXPORT madrona::py::Tensor outOfBoundsTensor() const;

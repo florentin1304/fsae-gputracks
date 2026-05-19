@@ -12,6 +12,7 @@ REWARD_TERM_NAMES: tuple[str, ...] = (
     "progress",
     "boundary",
     "action_divergence",
+    "cone_collision",
 )
 NUM_REWARD_TERMS = len(REWARD_TERM_NAMES)
 

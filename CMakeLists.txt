@@ -38,21 +38,39 @@ include("${MADRONA_DIR}/cmake/dependencies.cmake")
 
 # Madrona's find_library(nvJitLink) only searches ${CUDAToolkit_LIBRARY_DIR}, which
 # FindCUDAToolkit no longer sets on CUDA 12+ (libs live under targets/.../lib).
+# Ubuntu may also install CUDA 11 compat packages under /usr/lib that shadow the
+# toolkit; MWGPU needs CUDA 12+ nvrtc (e.g. nvrtcGetLTOIRSize).
 if(CUDAToolkit_FOUND)
-    if(NOT CUDA_NVJITLINK_LIBRARY OR CUDA_NVJITLINK_LIBRARY STREQUAL "CUDA_NVJITLINK_LIBRARY-NOTFOUND")
-        unset(CUDA_NVJITLINK_LIBRARY CACHE)
-        find_library(CUDA_NVJITLINK_LIBRARY
-            NAMES nvJitLink
-            HINTS
-                "${CUDAToolkit_BIN_DIR}/../targets/x86_64-linux/lib"
-                "${CUDAToolkit_BIN_DIR}/../lib64"
-                "${CUDAToolkit_BIN_DIR}/../lib"
+    set(_fsae_cuda_lib_hints
+        "${CUDAToolkit_BIN_DIR}/../targets/x86_64-linux/lib"
+        "${CUDAToolkit_BIN_DIR}/../lib64"
+        "${CUDAToolkit_BIN_DIR}/../lib"
+    )
+
+    macro(_fsae_pin_cuda_lib _cache_var _lib_name)
+        unset(${_cache_var} CACHE)
+        find_library(_fsae_found_${_lib_name}
+            NAMES ${_lib_name}
+            HINTS ${_fsae_cuda_lib_hints}
+            NO_DEFAULT_PATH
         )
-        if(CUDA_NVJITLINK_LIBRARY)
-            set(CUDA_NVJITLINK_LIBRARY "${CUDA_NVJITLINK_LIBRARY}" CACHE FILEPATH "" FORCE)
-            message(STATUS "fsae-gputracks: CUDA_NVJITLINK_LIBRARY=${CUDA_NVJITLINK_LIBRARY}")
+        if(_fsae_found_${_lib_name})
+            set(${_cache_var} "${_fsae_found_${_lib_name}}" CACHE FILEPATH "" FORCE)
+            message(STATUS "fsae-gputracks: ${_cache_var}=${${_cache_var}}")
         endif()
+        unset(_fsae_found_${_lib_name})
+    endmacro()
+
+    if(NOT CUDA_NVJITLINK_LIBRARY OR CUDA_NVJITLINK_LIBRARY STREQUAL "CUDA_NVJITLINK_LIBRARY-NOTFOUND")
+        _fsae_pin_cuda_lib(CUDA_NVJITLINK_LIBRARY nvJitLink)
     endif()
+
+    if(CUDAToolkit_VERSION_MAJOR GREATER_EQUAL 12)
+        _fsae_pin_cuda_lib(CUDA_nvrtc_LIBRARY nvrtc)
+        _fsae_pin_cuda_lib(CUDA_cudart_LIBRARY cudart)
+    endif()
+
+    unset(_fsae_cuda_lib_hints)
 endif()
 
 # Engine + deps (same order as upstream Madrona top-level CMakeLists.txt)

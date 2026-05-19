@@ -27,4 +27,9 @@ struct ActionDivergencePenalty {
     float prev_acceleration;
 };
 
+// Penalty for driving within collision range of a track cone.
+struct ConeCollisionPenalty {
+    float r;
+};
+
 }

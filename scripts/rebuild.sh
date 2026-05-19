@@ -92,6 +92,11 @@ if [[ -d "$TOOLCHAIN_ROOT/bundled-toolchain" ]]; then
   fi
 fi
 
+# Prefer the CUDA 12 toolkit over distro compat libs in /usr/lib (see root CMakeLists.txt).
+if [[ -z "${CUDA_HOME:-}" && -d /usr/local/cuda ]]; then
+  export CUDA_HOME=/usr/local/cuda
+fi
+
 echo "Configuring CMake (${_cmake_ver})..."
 "$CMAKE" -S "$REPO_ROOT" -B "$BUILD_DIR" "$@"
 

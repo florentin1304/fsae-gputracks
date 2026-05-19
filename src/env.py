@@ -45,6 +45,14 @@ class RacingEnv:
         Use CUDA execution when True, CPU otherwise.
     gpu_id : int
         GPU device index (only used when gpu_sim=True).
+    cone_radius_m : float
+        Effective cone radius for collision checks (meters).
+    vehicle_length_m : float
+        Vehicle bumper-to-bumper length (meters).
+    vehicle_width_m : float
+        Vehicle width (meters).
+    vehicle_rear_overhang_m : float
+        Distance from rear axle to rear bumper (meters).
     """
 
     def __init__(
@@ -55,6 +63,10 @@ class RacingEnv:
         target_laps: int = 2,
         gpu_sim: bool = False,
         gpu_id: int = 0,
+        cone_radius_m: float = 0.15,
+        vehicle_length_m: float = 2.80,
+        vehicle_width_m: float = 1.50,
+        vehicle_rear_overhang_m: float = 0.55,
     ):
         self.num_worlds = num_worlds
         self.tracks_dir = os.path.realpath(tracks_dir)
@@ -76,6 +88,10 @@ class RacingEnv:
             exec_mode=madrona.ExecMode.CUDA if gpu_sim else madrona.ExecMode.CPU,
             num_worlds=int(num_worlds),
             gpu_id=int(gpu_id),
+            cone_radius_m=float(cone_radius_m),
+            vehicle_length_m=float(vehicle_length_m),
+            vehicle_width_m=float(vehicle_width_m),
+            vehicle_rear_overhang_m=float(vehicle_rear_overhang_m),
         )
 
         # PyTorch tensors backed directly by the simulator's memory.
@@ -96,6 +112,9 @@ class RacingEnv:
         self.action_divergence_penalty = (
             self.sim.action_divergence_penalty_tensor().to_torch()
         )  # [W, 1]
+        self.cone_collision_penalty = (
+            self.sim.cone_collision_penalty_tensor().to_torch()
+        )  # [W, 1]
         self.step_limit_reached = self.sim.step_limit_reached_tensor().to_torch()
         self.laps_complete = self.sim.laps_complete_tensor().to_torch()
         self.out_of_bounds = self.sim.out_of_bounds_tensor().to_torch()
@@ -106,12 +125,13 @@ class RacingEnv:
         self._frame_renderers: dict = {}
 
     def reward_terms(self) -> torch.Tensor:
-        """Per-term simulator measurements ``[num_worlds, 3]`` (progress, boundary, action_divergence)."""
+        """Per-term simulator measurements ``[num_worlds, 4]`` (progress, boundary, action_divergence, cone_collision)."""
         return torch.cat(
             (
                 self.progress_reward,
                 self.boundary_penalty,
                 self.action_divergence_penalty,
+                self.cone_collision_penalty,
             ),
             dim=-1,
         )

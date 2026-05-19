@@ -72,6 +72,7 @@ inline void spawnWorldEntities(Engine &ctx,
     ctx.get<ProgressReward>(agent).r     = 0.f;
     ctx.get<BoundaryPenalty>(agent).r    = 0.f;
     ctx.get<ActionDivergencePenalty>(agent) = ActionDivergencePenalty { 0.f, 0.f, 0.f };
+    ctx.get<ConeCollisionPenalty>(agent).r = 0.f;
     ctx.get<StepLimitReached>(agent).v   = 0;
     ctx.get<OutOfBounds>(agent).v        = 0;
     resetLapState(ctx.get<LapProgressState>(agent),

@@ -8,6 +8,7 @@ set(SIMULATOR_SRCS
     rewards/types.hpp
     rewards/progress.hpp
     rewards/boundary.hpp
+    rewards/cone_collision.hpp
     rewards/aggregate.hpp
     dones/types.hpp
     dones/step_limit.hpp
@@ -17,6 +18,7 @@ set(SIMULATOR_SRCS
     utils/top_k_smallest.hpp
     utils/centerline_arc.hpp
     utils/point_in_polygon.hpp
+    utils/circle_obbox.hpp
     observations/types.hpp
     observations/ego.hpp
     observations/front_cones.hpp

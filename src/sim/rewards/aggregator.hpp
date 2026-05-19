@@ -3,6 +3,7 @@
 #include "aggregate.hpp"
 #include "action_divergence.hpp"
 #include "boundary.hpp"
+#include "cone_collision.hpp"
 #include "progress.hpp"
 #include "../sim.hpp"
 #include <madrona/registry.hpp>
@@ -16,6 +17,7 @@ inline void registerRewardTypes(madrona::ECSRegistry &registry)
     registry.registerComponent<ProgressReward>();
     registry.registerComponent<BoundaryPenalty>();
     registry.registerComponent<ActionDivergencePenalty>();
+    registry.registerComponent<ConeCollisionPenalty>();
     registry.registerComponent<Reward>();
 }
 
@@ -27,6 +29,8 @@ inline void exportRewardTensors(madrona::ECSRegistry &registry)
         (uint32_t)ExportID::BoundaryPenalty);
     registry.exportColumn<Agent, ActionDivergencePenalty>(
         (uint32_t)ExportID::ActionDivergencePenalty);
+    registry.exportColumn<Agent, ConeCollisionPenalty>(
+        (uint32_t)ExportID::ConeCollisionPenalty);
 }
 
 inline void buildRewardTaskGraph(madrona::TaskGraphBuilder &builder)
@@ -43,10 +47,16 @@ inline void buildRewardTaskGraph(madrona::TaskGraphBuilder &builder)
         madrona::ParallelForNode<Engine, actionDivergencePenaltySystem,
             Action, ActionDivergencePenalty>>({});
 
+    auto cone_collision_node = builder.addToGraph<
+        madrona::ParallelForNode<Engine, coneCollisionPenaltySystem,
+            Position, Heading, ConeCollisionPenalty>>({});
+
     builder.addToGraph<
         madrona::ParallelForNode<Engine, aggregateRewardSystem,
-            ProgressReward, BoundaryPenalty, ActionDivergencePenalty, Reward>>(
-                { progress_node, boundary_node, action_div_node });
+            ProgressReward, BoundaryPenalty, ActionDivergencePenalty,
+            ConeCollisionPenalty, Reward>>(
+                { progress_node, boundary_node, action_div_node,
+                  cone_collision_node });
 }
 
 }

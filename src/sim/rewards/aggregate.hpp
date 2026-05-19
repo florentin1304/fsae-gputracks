@@ -13,11 +13,13 @@ inline void aggregateRewardSystem(Engine &,
                                    const ProgressReward &progress,
                                    const BoundaryPenalty &boundary,
                                    const ActionDivergencePenalty &action_div,
+                                   const ConeCollisionPenalty &cone_collision,
                                    Reward &reward)
 {
     (void)progress;
     (void)boundary;
     (void)action_div;
+    (void)cone_collision;
     reward.r = 0.f;
 }
 

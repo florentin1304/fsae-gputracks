@@ -35,7 +35,11 @@ class RacingMadronaTorchEnv:
         target_laps: int = 2,
         gpu_sim: bool = False,
         gpu_id: int = 0,
-        reward_weights: Sequence[float] = (1.0, 1.0, 1.0),
+        cone_radius_m: float = 0.15,
+        vehicle_length_m: float = 2.80,
+        vehicle_width_m: float = 1.50,
+        vehicle_rear_overhang_m: float = 0.55,
+        reward_weights: Sequence[float] = (1.0, 1.0, 1.0, 1.0),
         done_enable: Sequence[bool] = (True, True, True),
     ) -> None:
         if num_envs < 1:
@@ -52,6 +56,10 @@ class RacingMadronaTorchEnv:
             target_laps=target_laps,
             gpu_sim=gpu_sim,
             gpu_id=gpu_id,
+            cone_radius_m=cone_radius_m,
+            vehicle_length_m=vehicle_length_m,
+            vehicle_width_m=vehicle_width_m,
+            vehicle_rear_overhang_m=vehicle_rear_overhang_m,
         )
 
         self.num_envs = num_envs

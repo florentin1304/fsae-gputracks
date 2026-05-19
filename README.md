@@ -49,6 +49,8 @@ The simulator (C++ ECS, manager, and Python bindings) lives under [`src/sim/`](s
 
    Configure should print: `GPU simulator (Madrona MWGPU) will be built — CUDA execution available in Python`.
 
+   If Python fails to import `_madrona_fsae_tracks_cpp` with `undefined symbol: nvrtcGetLTOIRSize`, the build linked distro **CUDA 11** `libnvrtc` from `/usr/lib` instead of your **CUDA 12** toolkit. Reconfigure with `CUDA_HOME=/usr/local/cuda` and rebuild (see `./scripts/rebuild.sh`; root [`CMakeLists.txt`](CMakeLists.txt) pins `nvrtc`/`cudart` to the toolkit).
+
    If configure fails with `CUDA_NVJITLINK_LIBRARY-NOTFOUND`, Madrona’s stock `find_library` does not search CUDA 12’s `targets/x86_64-linux/lib` layout. This repo’s root [`CMakeLists.txt`](CMakeLists.txt) works around that automatically; you can also pass:
 
    ```bash

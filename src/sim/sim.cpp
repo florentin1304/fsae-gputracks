@@ -24,7 +24,14 @@ Sim::Sim(Engine &ctx, const Config &cfg, const WorldInit &init)
       startHeading(init.mapData->startHeading),
       midCheckpointX(init.mapData->midCheckpointX),
       midCheckpointY(init.mapData->midCheckpointY),
-      checkpointRadius(init.mapData->checkpointRadius)
+      checkpointRadius(init.mapData->checkpointRadius),
+      coneRadius(cfg.coneRadius),
+      vehicleLength(cfg.vehicleLength),
+      vehicleWidth(cfg.vehicleWidth),
+      vehicleRearOverhang(cfg.vehicleRearOverhang),
+      vehicleHalfLength(0.5f * cfg.vehicleLength),
+      vehicleHalfWidth(0.5f * cfg.vehicleWidth),
+      vehicleCenterOffset(0.5f * cfg.vehicleLength - cfg.vehicleRearOverhang)
 {
     spawnWorldEntities(ctx, *this, init);
 }

@@ -171,6 +171,10 @@ Manager::Impl * Manager::Impl::init(const Config &cfg)
         .maxEpisodeLength = cfg.maxEpisodeLength,
         .targetLaps = cfg.targetLaps,
         .enableViewer = false,
+        .coneRadius = cfg.coneRadius,
+        .vehicleLength = cfg.vehicleLength,
+        .vehicleWidth = cfg.vehicleWidth,
+        .vehicleRearOverhang = cfg.vehicleRearOverhang,
     };
 
     switch (cfg.execMode) {
@@ -311,6 +315,13 @@ Tensor Manager::boundaryPenaltyTensor() const
 Tensor Manager::actionDivergencePenaltyTensor() const
 {
     return impl_->exportTensor(ExportID::ActionDivergencePenalty,
+                               TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
+Tensor Manager::coneCollisionPenaltyTensor() const
+{
+    return impl_->exportTensor(ExportID::ConeCollisionPenalty,
                                TensorElementType::Float32,
                                {impl_->cfg.numWorlds, 1});
 }
