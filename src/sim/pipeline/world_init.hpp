@@ -5,7 +5,7 @@
 
 namespace madsimple {
 
-// Shared by spawn and episode reset (see dones/aggregate.hpp): ParallelFor systems
+// Shared by spawn and episode reset (see dones/apply_reset.hpp): ParallelFor systems
 // only get component refs, not an Entity, so they call this instead of resetAgent().
 inline void applySpawnPose(Position &pos,
                              Velocity &vel,

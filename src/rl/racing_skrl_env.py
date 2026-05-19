@@ -12,11 +12,11 @@ from skrl.envs.wrappers.torch.base import Wrapper
 from skrl.utils.spaces.torch import flatten_tensorized_space, tensorize_space, unflatten_tensorized_space
 
 from env import RacingEnv
+from .done import MaskedDone
 from .reward import WeightedReward
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
-# ego_obs [4] + front_cones_obs [15, 4] + centerline_obs [50, 2]  (all flattened)
 OBS_DIM = 4 + 15 * 4 + 50 * 2
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,12 +24,7 @@ _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
 
 
 class RacingMadronaTorchEnv:
-    """Batched Madrona simulator with :class:`RacingEnv` — tensors live on the sim device (CPU or CUDA).
-
-    This is **not** a Gymnasium ``Env``; it is the backend for :class:`RacingSkrlTorchWrapper`, which
-    speaks SKRL's tensor API directly (like ManiSkill), avoiding NumPy copies and keeping parallel
-    worlds in a single GPU simulation when ``gpu_sim=True``.
-    """
+    """Batched Madrona simulator with :class:`RacingEnv` — tensors live on the sim device (CPU or CUDA)."""
 
     def __init__(
         self,
@@ -41,6 +36,7 @@ class RacingMadronaTorchEnv:
         gpu_sim: bool = False,
         gpu_id: int = 0,
         reward_weights: Sequence[float] = (1.0, 1.0, 1.0),
+        done_enable: Sequence[bool] = (True, True, True),
     ) -> None:
         if num_envs < 1:
             raise ValueError("num_envs must be >= 1")
@@ -48,6 +44,7 @@ class RacingMadronaTorchEnv:
         self._tracks_dir = os.path.realpath(
             tracks_dir if tracks_dir else _DEFAULT_TRACKS_DIR
         )
+        done_bools = tuple(bool(x) for x in done_enable)
         self._race = RacingEnv(
             num_worlds=num_envs,
             tracks_dir=self._tracks_dir,
@@ -64,6 +61,7 @@ class RacingMadronaTorchEnv:
         self._reward = WeightedReward.from_sequence(
             reward_weights, device=self.device
         )
+        self._done = MaskedDone.from_bools(done_bools, device=self.device)
 
         self.single_observation_space = gym.spaces.Box(
             low=-float("inf"),
@@ -94,29 +92,35 @@ class RacingMadronaTorchEnv:
         if seed is not None:
             torch.manual_seed(int(seed))
         self._race.force_reset[:, 0] = 1
-        self._race.step()
+        self._race.apply_reset()
+        self._race.compute_observations()
         return self._obs_tensor(), {}
 
     def step_tensor(
         self, actions: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]:
-        """One simulator step. ``actions`` must be ``(num_envs, 2)`` on the sim device."""
+        """One RL step: state → rewards → dones → Python mask → reset → observations."""
         if actions.shape != (self.num_envs, 2):
             raise ValueError(
                 f"Expected actions shape ({self.num_envs}, 2), got {tuple(actions.shape)}"
             )
         self._race.actions.copy_(actions)
-        self._race.step()
+        self._race.step_state()
+        self._race.compute_rewards()
+        reward_terms = self._race.reward_terms()
+        rewards = self._reward(reward_terms)
+
+        self._race.evaluate_dones()
+        done_terms = self._race.done_terms()
+        terminated, truncated = self._done(done_terms)
+        self._race.set_reset_mask(self._done.should_reset(done_terms))
+        self._race.apply_reset()
+        self._race.compute_observations()
 
         obs = self._obs_tensor().clone()
-        terms = self._race.reward_terms()
-        rewards = self._reward(terms)
-        terminated = (self._race.dones[:, 0] > 0.5).detach().unsqueeze(-1).clone()
-        truncated = torch.zeros(self.num_envs, 1, dtype=torch.bool, device=terminated.device).clone()
-        return obs, rewards, terminated, truncated, {}
+        return obs, rewards, terminated.detach(), truncated.detach(), {}
 
-    def render_frame(self, world: int = 0, width: int = 640, height: int = 640):  # -> np.ndarray (H, W, 3) uint8
-        """Return an offscreen ``(H, W, 3)`` uint8 RGB frame for *world*."""
+    def render_frame(self, world: int = 0, width: int = 640, height: int = 640):
         return self._race.render_frame(world=world, width=width, height=height)
 
     def close(self) -> None:
@@ -124,11 +128,7 @@ class RacingMadronaTorchEnv:
 
 
 class RacingSkrlTorchWrapper(Wrapper):
-    """SKRL torch :class:`~skrl.envs.wrappers.torch.base.Wrapper` for :class:`RacingMadronaTorchEnv`.
-
-    Pass this to :class:`skrl.trainers.torch.sequential.SequentialTrainer` **without** ``wrap_env``:
-    tensor observations and parallel envs are handled like ManiSkill (no Gymnasium NumPy bridge).
-    """
+    """SKRL torch wrapper for :class:`RacingMadronaTorchEnv`."""
 
     def __init__(self, env: RacingMadronaTorchEnv) -> None:
         super().__init__(env)
@@ -185,10 +185,9 @@ class RacingSkrlTorchWrapper(Wrapper):
         self._seed = None
         return self._observations, self._info
 
-    def render(self, *args: Any, **kwargs: Any) -> "Any":
-        """Return an offscreen ``(H, W, 3)`` uint8 RGB frame for world 0, or None on error."""
+    def render(self, *args: Any, **kwargs: Any) -> Any:
         try:
-            return self._env.render_frame(world=2)
+            return self._env.render_frame(world=0)
         except Exception:
             return None
 

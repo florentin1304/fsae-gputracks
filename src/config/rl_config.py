@@ -12,6 +12,7 @@ from typing import Any, Optional
 from hydra.core.config_store import ConfigStore
 from omegaconf import MISSING
 
+from .done_config import DoneTermsConfig
 from .reward_config import RewardWeightsConfig
 
 
@@ -88,6 +89,7 @@ class RLConfig:
             {"trainer": "default"},
             {"video": "disabled"},
             {"reward": "default"},
+            {"done": "default"},
             "_self_",
         ]
     )
@@ -97,13 +99,16 @@ class RLConfig:
     trainer: TrainerConfig = MISSING
     video: VideoConfig = MISSING
     reward: RewardWeightsConfig = MISSING
+    done: DoneTermsConfig = MISSING
 
 
 def register_rl_configs(cs: ConfigStore) -> None:
+    from .done_config import register_done_configs
     from .reward_config import register_reward_configs
 
     cs.store(group="rl", name="default", node=RLConfig)
     register_reward_configs(cs)
+    register_done_configs(cs)
     cs.store(group="rl/ppo", name="default", node=PPOConfig, package="rl.ppo")
     cs.store(
         group="rl/ppo",

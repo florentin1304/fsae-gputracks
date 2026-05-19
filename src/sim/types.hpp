@@ -25,6 +25,9 @@ enum class ExportID : uint32_t {
     ProgressReward,         // [W, 1]  float32  (weighted sum in Python)
     BoundaryPenalty,        // [W, 1]  float32
     ActionDivergencePenalty,// [W, 1]  float32
+    StepLimitReached,       // [W, 1]  int32   (masked OR in Python)
+    LapsComplete,           // [W, 1]  int32
+    OutOfBounds,            // [W, 1]  int32
     Done,
     LapCount,
     NumExports,

@@ -39,12 +39,16 @@ NB_MODULE(_madrona_fsae_tracks_cpp, m) {
            nb::arg("exec_mode"),
            nb::arg("num_worlds"),
            nb::arg("gpu_id") = -1)
-        .def("step",             &Manager::step)
-        .def("reset_tensor",     &Manager::resetTensor)
-        .def("action_tensor",    &Manager::actionTensor)
-        .def("position_tensor",  &Manager::positionTensor)
-        .def("velocity_tensor",  &Manager::velocityTensor)
-        .def("heading_tensor",   &Manager::headingTensor)
+        .def("step_state", &Manager::stepState)
+        .def("compute_rewards", &Manager::computeRewards)
+        .def("evaluate_dones", &Manager::evaluateDones)
+        .def("apply_reset", &Manager::applyReset)
+        .def("compute_observations", &Manager::computeObservations)
+        .def("reset_tensor", &Manager::resetTensor)
+        .def("action_tensor", &Manager::actionTensor)
+        .def("position_tensor", &Manager::positionTensor)
+        .def("velocity_tensor", &Manager::velocityTensor)
+        .def("heading_tensor", &Manager::headingTensor)
         .def("ego_observation_tensor", &Manager::egoObservationTensor)
         .def("front_cones_observation_tensor",
              &Manager::frontConesObservationTensor)
@@ -54,7 +58,10 @@ NB_MODULE(_madrona_fsae_tracks_cpp, m) {
         .def("boundary_penalty_tensor", &Manager::boundaryPenaltyTensor)
         .def("action_divergence_penalty_tensor",
              &Manager::actionDivergencePenaltyTensor)
-        .def("done_tensor",      &Manager::doneTensor)
+        .def("step_limit_reached_tensor", &Manager::stepLimitReachedTensor)
+        .def("laps_complete_tensor", &Manager::lapsCompleteTensor)
+        .def("out_of_bounds_tensor", &Manager::outOfBoundsTensor)
+        .def("done_tensor", &Manager::doneTensor)
         .def("lap_count_tensor", &Manager::lapCountTensor)
     ;
 }

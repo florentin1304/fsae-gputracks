@@ -27,12 +27,12 @@ inline void exportStateTensors(madrona::ECSRegistry &registry)
     registry.exportColumn<Agent, Heading>((uint32_t)ExportID::Heading);
 }
 
-inline madrona::TaskGraphNodeID addStateStage(madrona::TaskGraphBuilder &builder)
+inline void buildStateTaskGraph(madrona::TaskGraphBuilder &builder)
 {
     auto move_node = builder.addToGraph<madrona::ParallelForNode<Engine, movementSystem,
         Action, Position, Velocity, Heading, AngularVelocity, BicycleModelState>>({});
 
-    return builder.addToGraph<madrona::ParallelForNode<Engine, outOfBoundsSystem,
+    builder.addToGraph<madrona::ParallelForNode<Engine, outOfBoundsSystem,
         Position, OutOfBounds>>({ move_node });
 }
 

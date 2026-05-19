@@ -9,10 +9,9 @@ void Sim::registerTypes(madrona::ECSRegistry &registry, const Config &)
     pipeline::registerAllTypes(registry);
 }
 
-void Sim::setupTasks(madrona::TaskGraphManager &taskgraph_mgr, const Config &)
+void Sim::setupTasks(madrona::TaskGraphManager &taskgraph_mgr, const Config &cfg)
 {
-    madrona::TaskGraphBuilder &builder = taskgraph_mgr.init(0);
-    pipeline::setupStepTaskGraph(builder);
+    pipeline::setupTaskGraphs(taskgraph_mgr, cfg);
 }
 
 Sim::Sim(Engine &ctx, const Config &cfg, const WorldInit &init)

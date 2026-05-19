@@ -6,6 +6,7 @@
 
 #include "types.hpp"
 #include "init.hpp"
+#include "taskgraph_ids.hpp"
 
 namespace madsimple {
 
@@ -30,10 +31,8 @@ struct Sim : public madrona::WorldBase {
     uint32_t maxEpisodeLength;
     uint32_t targetLaps;
 
-    // Handle to the single Map entity in this world (used for resets)
     madrona::Entity mapEntity;
 
-    // Agent spawn pose
     float startX;
     float startY;
     float startHeading;

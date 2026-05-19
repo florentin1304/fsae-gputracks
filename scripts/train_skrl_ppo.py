@@ -64,6 +64,7 @@ def main(cfg: TrainConfig) -> None:
         instantiate(
             cfg.sim,
             reward_weights=cfg.rl.reward.as_sequence(),
+            done_enable=cfg.rl.done.as_bools(),
         )
     )
 

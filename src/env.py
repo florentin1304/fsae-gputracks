@@ -96,7 +96,10 @@ class RacingEnv:
         self.action_divergence_penalty = (
             self.sim.action_divergence_penalty_tensor().to_torch()
         )  # [W, 1]
-        self.dones = self.sim.done_tensor().to_torch()  # [W, 1] float32
+        self.step_limit_reached = self.sim.step_limit_reached_tensor().to_torch()
+        self.laps_complete = self.sim.laps_complete_tensor().to_torch()
+        self.out_of_bounds = self.sim.out_of_bounds_tensor().to_torch()
+        self.dones = self.sim.done_tensor().to_torch()  # [W, 1] episode reset flag
         self.lap_counts = self.sim.lap_count_tensor().to_torch()  # [W, 1] int32
 
         self._render_handle: Optional[Any] = None
@@ -113,9 +116,45 @@ class RacingEnv:
             dim=-1,
         )
 
-    def step(self):
-        """Advance all worlds by one timestep."""
-        self.sim.step()
+    def done_terms(self) -> torch.Tensor:
+        """Per-term done measurements ``[num_worlds, 3]`` (step_limit, laps_complete, out_of_bounds)."""
+        return torch.cat(
+            (
+                self.step_limit_reached.to(torch.float32),
+                self.laps_complete.to(torch.float32),
+                self.out_of_bounds.to(torch.float32),
+            ),
+            dim=-1,
+        )
+
+    def step_state(self) -> None:
+        self.sim.step_state()
+
+    def compute_rewards(self) -> None:
+        self.sim.compute_rewards()
+
+    def evaluate_dones(self) -> None:
+        self.sim.evaluate_dones()
+
+    def apply_reset(self) -> None:
+        self.sim.apply_reset()
+
+    def compute_observations(self) -> None:
+        self.sim.compute_observations()
+
+    def set_reset_mask(self, mask: torch.Tensor) -> None:
+        """Write ``reset_tensor`` ``[num_worlds, 1]`` (bool or float) before :meth:`apply_reset`."""
+        self.force_reset[:, 0] = mask.reshape(self.num_worlds).to(
+            dtype=self.force_reset.dtype
+        )
+
+    def step(self) -> None:
+        """Full sim tick without Python done masking (demo / manual control)."""
+        self.step_state()
+        self.compute_rewards()
+        self.evaluate_dones()
+        self.apply_reset()
+        self.compute_observations()
 
     def _lap_count(self, widx: int) -> int:
         lc = self.lap_counts[widx, 0].detach()

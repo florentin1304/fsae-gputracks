@@ -26,18 +26,22 @@ inline void exportObservationTensors(madrona::ECSRegistry &registry)
         (uint32_t)ExportID::CenterlineObservation);
 }
 
-// Three parallel systems after movement; all depend only on move_node.
-inline void addObservationStage(madrona::TaskGraphBuilder &builder,
-                                 madrona::TaskGraphNodeID move_node)
+inline void buildObservationTaskGraph(madrona::TaskGraphBuilder &builder)
 {
-    builder.addToGraph<madrona::ParallelForNode<Engine, egoObservationSystem,
-        Velocity, BicycleModelState, AngularVelocity, EgoObservation>>({ move_node });
+    auto ego_node = builder.addToGraph<
+        madrona::ParallelForNode<Engine, egoObservationSystem,
+            Velocity, BicycleModelState, AngularVelocity, EgoObservation>>({});
 
-    builder.addToGraph<madrona::ParallelForNode<Engine, frontConesObservationSystem,
-        Position, Heading, FrontConesObservation>>({ move_node });
+    auto cones_node = builder.addToGraph<
+        madrona::ParallelForNode<Engine, frontConesObservationSystem,
+            Position, Heading, FrontConesObservation>>({});
 
-    builder.addToGraph<madrona::ParallelForNode<Engine, centerlineObservationSystem,
-        Position, Heading, CenterlineProgressState, CenterlineObservation>>({ move_node });
+    auto centerline_node = builder.addToGraph<
+        madrona::ParallelForNode<Engine, centerlineObservationSystem,
+            Position, Heading, CenterlineProgressState, CenterlineObservation>>({});
+
+    builder.addToGraph<madrona::SortArchetypeNode<Agent, madrona::WorldID>>(
+        { ego_node, cones_node, centerline_node });
 }
 
 }

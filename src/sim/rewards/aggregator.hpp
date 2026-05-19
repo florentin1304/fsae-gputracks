@@ -29,23 +29,21 @@ inline void exportRewardTensors(madrona::ECSRegistry &registry)
         (uint32_t)ExportID::ActionDivergencePenalty);
 }
 
-inline madrona::TaskGraphNodeID addRewardStage(
-    madrona::TaskGraphBuilder &builder,
-    madrona::TaskGraphNodeID move_node)
+inline void buildRewardTaskGraph(madrona::TaskGraphBuilder &builder)
 {
     auto progress_node = builder.addToGraph<
         madrona::ParallelForNode<Engine, progressRewardSystem,
-            Position, Velocity, CenterlineProgressState, ProgressReward>>({ move_node });
+            Position, Velocity, CenterlineProgressState, ProgressReward>>({});
 
     auto boundary_node = builder.addToGraph<
         madrona::ParallelForNode<Engine, boundaryPenaltySystem,
-            OutOfBounds, BoundaryPenalty>>({ move_node });
+            OutOfBounds, BoundaryPenalty>>({});
 
     auto action_div_node = builder.addToGraph<
         madrona::ParallelForNode<Engine, actionDivergencePenaltySystem,
-            Action, ActionDivergencePenalty>>({ move_node });
+            Action, ActionDivergencePenalty>>({});
 
-    return builder.addToGraph<
+    builder.addToGraph<
         madrona::ParallelForNode<Engine, aggregateRewardSystem,
             ProgressReward, BoundaryPenalty, ActionDivergencePenalty, Reward>>(
                 { progress_node, boundary_node, action_div_node });

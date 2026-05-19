@@ -11,7 +11,9 @@ set(SIMULATOR_SRCS
     rewards/aggregate.hpp
     dones/types.hpp
     dones/step_limit.hpp
-    dones/aggregate.hpp
+    dones/sync.hpp
+    dones/apply_reset.hpp
+    taskgraph_ids.hpp
     utils/top_k_smallest.hpp
     utils/centerline_arc.hpp
     utils/point_in_polygon.hpp

@@ -139,9 +139,12 @@ python scripts/train_skrl_ppo.py
 python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=10000 sim.num_envs=4
 python scripts/train_skrl_ppo.py sim.target_laps=3 rl/video=enabled rl.ppo.learning_rate=3e-5
 python scripts/train_skrl_ppo.py rl.reward.progress=2.0 rl.reward.boundary=0.5
+python scripts/train_skrl_ppo.py rl.done.out_of_bounds=false
 ```
 
-**Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video, [`reward` weights](src/config/reward_config.py). The simulator exports per-term measurements (`progress`, `boundary`, `action_divergence`); Python applies `rl.reward.*` weights and sums them (see [`src/rl/reward.py`](src/rl/reward.py)). Presets `rl/ppo=kl_adaptive`, `rl/video=enabled`. See **Running on GPU** above for build and verification steps.
+**Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video, [`reward` weights](src/config/reward_config.py), [`done` enables](src/config/done_config.py).
+
+Each env step runs five Madrona phases from Python: `step_state` → `compute_rewards` → `evaluate_dones` → (mask done terms, write `reset_tensor`) → `apply_reset` → `compute_observations`. Reward/done terms are exported after phases 2 and 3; [`src/rl/reward.py`](src/rl/reward.py) and [`src/rl/done.py`](src/rl/done.py) apply weights / enables. `truncated` = step limit; `terminated` = laps or OOB (when enabled). Presets `rl/ppo=kl_adaptive`, `rl/video=enabled`. See **Running on GPU** above.
 
 ### Generating random tracks
 
