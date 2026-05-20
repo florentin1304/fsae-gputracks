@@ -48,7 +48,21 @@ class LearningRateSchedulerKwargs:
 
 
 @dataclass
+class ExperimentConfig:
+    """SKRL experiment logging (TensorBoard + checkpoints under the Hydra run dir)."""
+
+    directory: str = ""
+    experiment_name: str = "."
+    # SKRL accepts int or "auto"; use str|int (not Literal) for OmegaConf structured configs
+    write_interval: int | str = "auto"
+    checkpoint_interval: int | str = "auto"
+    store_separately: bool = False
+    wandb: bool = False
+
+
+@dataclass
 class PPOConfig:
+    experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
     rollouts: int = 16
     learning_epochs: int = 3
     mini_batches: int = 8

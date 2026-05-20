@@ -146,7 +146,7 @@ python scripts/train_skrl_ppo.py rl.done.out_of_bounds=false
 
 **Sim** ([`src/config/sim_config.py`](src/config/sim_config.py)): worlds, tracks, laps, GPU. Preset `sim=gpu`. **RL** ([`src/config/rl_config.py`](src/config/rl_config.py)): PPO, networks, trainer, video, [`reward` weights](src/config/reward_config.py), [`done` enables](src/config/done_config.py).
 
-Each run writes Hydra config snapshots under [`data/logs/<timestamp>/`](data/logs/) (`.hydra/`). With `rl/video=enabled`, videos land in the same folder. The trainer prints the path at startup (`[train] Run logs → …`).
+Each run writes Hydra config snapshots under [`data/logs/<timestamp>/`](data/logs/) (`.hydra/`). SKRL TensorBoard scalars and checkpoints go in that same folder (`events.out.tfevents.*`, `checkpoints/`). With `rl/video=enabled`, videos land there too. View metrics with `tensorboard --logdir data/logs/<timestamp>`. The trainer prints paths at startup.
 
 Each env step runs five Madrona phases from Python: `step_state` → `compute_rewards` → `evaluate_dones` → (mask done terms, write `reset_tensor`) → `apply_reset` → `compute_observations`. Reward/done terms are exported after phases 2 and 3; [`src/rl/reward.py`](src/rl/reward.py) and [`src/rl/done.py`](src/rl/done.py) apply weights / enables. `truncated` = step limit; `terminated` = laps or OOB (when enabled). Presets `rl/ppo=kl_adaptive`, `rl/video=enabled`. See **Running on GPU** above.
 

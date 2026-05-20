@@ -77,8 +77,6 @@ def main(cfg: TrainConfig) -> None:
     if cfg.rl.video.enabled:
         if cfg.rl.video.run_name:
             run_dir = str(repo / "data" / "logs" / cfg.rl.video.run_name)
-        else:
-            run_dir = HydraConfig.get().runtime.output_dir
         env = VideoRecordingWrapper(
             env,
             run_dir=run_dir,
@@ -116,6 +114,14 @@ def main(cfg: TrainConfig) -> None:
     }
 
     agent_cfg = OmegaConf.to_container(cfg.rl.ppo, resolve=True)
+    experiment = agent_cfg.pop("experiment", {})
+    experiment["directory"] = run_dir
+    agent_cfg["experiment"] = experiment
+    print(
+        f"[train] SKRL TensorBoard + checkpoints → "
+        f"{os.path.normpath(os.path.join(experiment['directory'], experiment.get('experiment_name', '.')))}"
+    )
+
     sched = agent_cfg.pop("learning_rate_scheduler", None)
     if sched is not None:
         agent_cfg["learning_rate_scheduler"] = get_class(sched)
