@@ -9,10 +9,13 @@ from hydra.core.config_store import ConfigStore
 
 @dataclass
 class RewardWeightsConfig:
-    progress: float = 1.0
-    boundary: float = 1.0
-    action_divergence: float = 1.0
-    cone_collision: float = 1.0
+    # Sparse
+    boundary: float = -20.0
+
+    # Dense
+    progress: float = 10.0
+    action_divergence: float = -1.0
+    cone_collision: float = -2.0
 
     def as_sequence(self) -> tuple[float, float, float, float]:
         return (

@@ -209,5 +209,8 @@ __marimo__/
 
 ### User-defined ignore
 data/*
+!data/logs/
+data/logs/*
+!data/logs/.gitkeep
 build/*
 runs/*

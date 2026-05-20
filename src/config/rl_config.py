@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Optional
+import math
 
 from hydra.core.config_store import ConfigStore
 from omegaconf import MISSING
@@ -35,7 +36,7 @@ class ValueNetConfig:
 @dataclass
 class ModelConfig:
     clip_actions: bool = True
-    initial_log_std: float = -2.12
+    initial_log_std: float = math.log(0.10)
     policy: PolicyNetConfig = field(default_factory=PolicyNetConfig)
     value: ValueNetConfig = field(default_factory=ValueNetConfig)
 
@@ -49,31 +50,37 @@ class LearningRateSchedulerKwargs:
 @dataclass
 class PPOConfig:
     rollouts: int = 16
-    learning_epochs: int = 1
-    mini_batches: int = 16
+    learning_epochs: int = 3
+    mini_batches: int = 8
     discount_factor: float = 0.99
     gae_lambda: float = 0.95
-    learning_rate: float = 1e-5
-    kl_threshold: float = 0.02
-    learning_rate_scheduler: Optional[str] = None
-    learning_rate_scheduler_kwargs: Optional[LearningRateSchedulerKwargs] = None
+    learning_rate: float = 3e-5
+    kl_threshold: float = 0.05
+    learning_rate_scheduler: Optional[str] = (
+        "skrl.resources.schedulers.torch.KLAdaptiveLR"
+    )
+    learning_rate_scheduler_kwargs: Optional[LearningRateSchedulerKwargs] = \
+        LearningRateSchedulerKwargs(
+            kl_threshold=0.015,
+            lr_factor=1.01,
+        )
     random_timesteps: int = 0
     learning_starts: int = 0
     grad_norm_clip: float = 0.5
-    entropy_loss_scale: float = 0.01
+    entropy_loss_scale: float = 0.0
 
 
 @dataclass
 class TrainerConfig:
-    timesteps: int = 10_000
+    timesteps: int = 100_000
     headless: bool = True
 
 
 @dataclass
 class VideoConfig:
-    enabled: bool = False
+    enabled: bool = True
     run_name: str = ""
-    record_every: int = 2500
+    record_every: int = 10_000
     record_length: int = 500
     record_fps: int = 20
 

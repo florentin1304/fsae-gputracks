@@ -43,7 +43,7 @@ inline void coneCollisionPenaltySystem(Engine &ctx,
     };
 
     out.r = (hits_cone(lc.cones, lc.count) || hits_cone(rc.cones, rc.count))
-                ? -1.0f
+                ? 1.0f
                 : 0.f;
 }
 

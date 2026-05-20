@@ -22,17 +22,19 @@ Examples:
 
 from __future__ import annotations
 
+import os
 import sys
-import time
 from pathlib import Path
 
 import hydra
+from hydra.core.hydra_config import HydraConfig
 from hydra.utils import get_class, instantiate
 from omegaconf import OmegaConf
 
 
 def _prepend_repo_paths() -> Path:
     repo = Path(__file__).resolve().parent.parent
+    os.chdir(repo)
     sys.path.insert(0, str(repo / "build"))
     sys.path.insert(0, str(repo / "src"))
     return repo
@@ -56,21 +58,27 @@ def main(cfg: TrainConfig) -> None:
     from rl.racing_skrl_env import RacingSkrlTorchWrapper
     from rl.wrappers import VideoRecordingWrapper
 
+    run_dir = HydraConfig.get().runtime.output_dir
+    print(f"[train] Run logs → {run_dir}")
     print(OmegaConf.to_yaml(OmegaConf.structured(cfg)))
 
     set_seed(cfg.rl.seed)
 
+    reward_cfg = OmegaConf.to_object(cfg.rl.reward)
+    done_cfg = OmegaConf.to_object(cfg.rl.done)
     env = RacingSkrlTorchWrapper(
         instantiate(
             cfg.sim,
-            reward_weights=cfg.rl.reward.as_sequence(),
-            done_enable=cfg.rl.done.as_bools(),
+            reward_weights=reward_cfg.as_sequence(),
+            done_enable=done_cfg.as_bools(),
         )
     )
 
     if cfg.rl.video.enabled:
-        run_name = cfg.rl.video.run_name or f"run_{time.strftime('%Y%m%d_%H%M%S')}"
-        run_dir = str(repo / "data" / "logs" / run_name)
+        if cfg.rl.video.run_name:
+            run_dir = str(repo / "data" / "logs" / cfg.rl.video.run_name)
+        else:
+            run_dir = HydraConfig.get().runtime.output_dir
         env = VideoRecordingWrapper(
             env,
             run_dir=run_dir,
@@ -79,7 +87,7 @@ def main(cfg: TrainConfig) -> None:
             fps=cfg.rl.video.record_fps,
         )
         print(
-            f"[VideoRecorder] run={run_name!r}  logs → {run_dir}\n"
+            f"[VideoRecorder] logs → {run_dir}\n"
             f"                clip every {cfg.rl.video.record_every} steps, "
             f"{cfg.rl.video.record_length} frames @ {cfg.rl.video.record_fps} fps"
         )

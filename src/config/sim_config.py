@@ -11,7 +11,7 @@ from hydra.core.config_store import ConfigStore
 @dataclass
 class SimConfig:
     _target_: str = "rl.racing_skrl_env.RacingMadronaTorchEnv"
-    num_envs: int = 4
+    num_envs: int = 2048
     tracks_dir: Optional[str] = None
     max_episode_length: int = 600
     target_laps: int = 2

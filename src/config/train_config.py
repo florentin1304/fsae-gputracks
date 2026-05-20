@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from hydra.conf import HydraConf, JobConf, RunDir, SweepDir
@@ -19,6 +20,18 @@ __all__ = [
     "register_train_configs",
 ]
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+_LOG_ROOT = _REPO_ROOT / "data" / "logs"
+
+
+def _default_hydra_conf() -> HydraConf:
+    """Hydra output under repo ``data/logs/`` (absolute paths, cwd-independent)."""
+    return HydraConf(
+        job=JobConf(chdir=False),
+        run=RunDir(dir=str(_LOG_ROOT / "${now:%Y-%m-%d_%H-%M-%S}")),
+        sweep=SweepDir(dir=str(_LOG_ROOT / "multirun/${now:%Y-%m-%d_%H-%M-%S}")),
+    )
+
 
 @dataclass
 class TrainConfig:
@@ -29,13 +42,7 @@ class TrainConfig:
             "_self_",
         ]
     )
-    hydra: HydraConf = field(
-        default_factory=lambda: HydraConf(
-            job=JobConf(chdir=False),
-            run=RunDir(dir="outputs/${now:%Y-%m-%d_%H-%M-%S}"),
-            sweep=SweepDir(dir="multirun/${now:%Y-%m-%d_%H-%M-%S}"),
-        )
-    )
+    hydra: HydraConf = field(default_factory=_default_hydra_conf)
     sim: SimConfig = MISSING
     rl: RLConfig = MISSING
 
