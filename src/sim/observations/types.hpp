@@ -4,8 +4,11 @@
 
 namespace madsimple {
 
-// Number of nearest in-front cones exposed in observations.
-static constexpr int32_t kObsFrontConeCount = 15;
+// Max cones in observations: nearest within range and/or ahead of the vehicle.
+static constexpr int32_t kObsFrontConeCount = 24;
+
+// Include every cone within this Euclidean distance (m), even behind the car.
+static constexpr float kObsConeNearRangeM = 3.f;
 
 // Number of upcoming centerline points exposed in observations.
 // At ~0.1 m centerline spacing this covers the next ~5 m of the track.
@@ -27,7 +30,7 @@ struct CenterlineObservation {
     float points[kObsCenterlinePoints][2];
 };
 
-// Closest cones ahead of the vehicle in the car frame.
+// Closest cones within range and/or ahead of the vehicle, in the car frame.
 // Per cone: forward (m along heading), lateral (m, + = left of heading),
 // distance (m), side (-1 = left boundary, +1 = right boundary, 0 = unused slot).
 struct FrontConesObservation {

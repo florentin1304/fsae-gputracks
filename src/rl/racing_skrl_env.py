@@ -17,7 +17,7 @@ from .reward import RewardManager
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
-OBS_DIM = 4 + 15 * 4 + 50 * 2
+OBS_DIM = 4 + 24 * 4 + 50 * 2
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
@@ -39,7 +39,7 @@ class RacingMadronaTorchEnv:
         vehicle_length_m: float = 2.80,
         vehicle_width_m: float = 1.50,
         vehicle_rear_overhang_m: float = 0.55,
-        reward_weights: Sequence[float] = (1.0, 1.0, 1.0, 1.0),
+        reward_weights: Sequence[float] = (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
         done_enable: Sequence[bool] = (True, True, True),
     ) -> None:
         if num_envs < 1:

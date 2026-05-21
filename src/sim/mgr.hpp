@@ -48,9 +48,12 @@ public:
     MGR_EXPORT madrona::py::Tensor frontConesObservationTensor() const;
     MGR_EXPORT madrona::py::Tensor centerlineObservationTensor() const;
     MGR_EXPORT madrona::py::Tensor progressRewardTensor() const;
+    MGR_EXPORT madrona::py::Tensor velocityRewardTensor() const;
     MGR_EXPORT madrona::py::Tensor boundaryPenaltyTensor() const;
     MGR_EXPORT madrona::py::Tensor actionDivergencePenaltyTensor() const;
+    MGR_EXPORT madrona::py::Tensor actionMagnitudePenaltyTensor() const;
     MGR_EXPORT madrona::py::Tensor coneCollisionPenaltyTensor() const;
+    MGR_EXPORT madrona::py::Tensor finishRewardTensor() const;
     MGR_EXPORT madrona::py::Tensor stepLimitReachedTensor() const;
     MGR_EXPORT madrona::py::Tensor lapsCompleteTensor() const;
     MGR_EXPORT madrona::py::Tensor outOfBoundsTensor() const;

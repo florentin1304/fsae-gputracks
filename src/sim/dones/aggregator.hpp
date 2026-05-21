@@ -1,7 +1,6 @@
 #pragma once
 
 #include "apply_reset.hpp"
-#include "lap_progress.hpp"
 #include "step_limit.hpp"
 #include "sync.hpp"
 #include "../sim.hpp"
@@ -37,15 +36,11 @@ inline void buildDoneEvalTaskGraph(madrona::TaskGraphBuilder &builder)
         madrona::ParallelForNode<Engine, stepLimitSystem,
             CurStep, StepLimitReached>>({});
 
-    auto lap_node = builder.addToGraph<
-        madrona::ParallelForNode<Engine, lapProgressSystem,
-            Position, LapProgressState, LapCount, LapsComplete>>(
-                { step_limit_node });
-
+    // Lap progress runs in the state graph; done eval only syncs existing terms.
     builder.addToGraph<
         madrona::ParallelForNode<Engine, syncDoneTermsSystem,
             StepLimitReached, LapsComplete, OutOfBounds, Done>>(
-                { lap_node });
+                { step_limit_node });
 }
 
 inline void buildResetTaskGraph(madrona::TaskGraphBuilder &builder)
@@ -53,7 +48,8 @@ inline void buildResetTaskGraph(madrona::TaskGraphBuilder &builder)
     builder.addToGraph<madrona::ParallelForNode<Engine, applyEpisodeResetSystem,
         Reset, Position, Velocity, Heading, AngularVelocity, Action,
         BicycleModelState, CurStep, CenterlineProgressState, LapProgressState,
-        LapCount, LapsComplete, Done>>({});
+        LapCount, LapsComplete, ActionDivergencePenalty, ActionDivergenceState,
+        Done>>({});
 }
 
 }

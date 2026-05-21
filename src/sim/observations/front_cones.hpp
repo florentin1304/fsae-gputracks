@@ -48,13 +48,15 @@ inline void frontConesObservationSystem(Engine &ctx,
         for (int32_t i = 0; i < count; ++i) {
             float dx = cones[i].x - pos.x;
             float dy = cones[i].y - pos.y;
+            float dist = sqrtf(dx * dx + dy * dy);
             // Ego forward = world offset projected onto heading (not world Δx).
             float forward = dx * fx + dy * fy;
-            if (forward <= 1e-3f) {
-                continue;  // behind or abeam; skip
+            const bool in_front = forward > 1e-3f;
+            const bool in_range = dist <= kObsConeNearRangeM;
+            if (!in_front && !in_range) {
+                continue;
             }
             float lateral = dx * lx + dy * ly;
-            float dist    = sqrtf(dx * dx + dy * dy);
             nearest.offer(FrontConePayload { forward, lateral, side }, dist);
         }
     };

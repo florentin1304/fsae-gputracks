@@ -306,6 +306,12 @@ Tensor Manager::progressRewardTensor() const
                                {impl_->cfg.numWorlds, 1});
 }
 
+Tensor Manager::velocityRewardTensor() const
+{
+    return impl_->exportTensor(ExportID::VelocityReward, TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
 Tensor Manager::boundaryPenaltyTensor() const
 {
     return impl_->exportTensor(ExportID::BoundaryPenalty, TensorElementType::Float32,
@@ -319,10 +325,23 @@ Tensor Manager::actionDivergencePenaltyTensor() const
                                {impl_->cfg.numWorlds, 1});
 }
 
+Tensor Manager::actionMagnitudePenaltyTensor() const
+{
+    return impl_->exportTensor(ExportID::ActionMagnitudePenalty,
+                               TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
 Tensor Manager::coneCollisionPenaltyTensor() const
 {
     return impl_->exportTensor(ExportID::ConeCollisionPenalty,
                                TensorElementType::Float32,
+                               {impl_->cfg.numWorlds, 1});
+}
+
+Tensor Manager::finishRewardTensor() const
+{
+    return impl_->exportTensor(ExportID::FinishReward, TensorElementType::Float32,
                                {impl_->cfg.numWorlds, 1});
 }
 

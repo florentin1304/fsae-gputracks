@@ -105,6 +105,8 @@ def main(cfg: TrainConfig) -> None:
             device=device,
             clip_actions=cfg.rl.model.clip_actions,
             initial_log_std=cfg.rl.model.initial_log_std,
+            min_log_std=cfg.rl.model.min_log_std,
+            max_log_std=cfg.rl.model.max_log_std,
             network=[policy_net],
         ),
         "value": deterministic_model(

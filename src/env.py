@@ -103,18 +103,23 @@ class RacingEnv:
         self.ego_obs = self.sim.ego_observation_tensor().to_torch()  # [W, 4]  speed, acceleration, steering, yaw_rate
         self.front_cones_obs = (
             self.sim.front_cones_observation_tensor().to_torch()
-        )  # [W, 10, 4]  forward, lateral, distance, side
+        )  # [W, 20, 4]  forward, lateral, distance, side
         self.centerline_obs = (
             self.sim.centerline_observation_tensor().to_torch()
         )  # [W, 50, 2]  forward, lateral  (next 50 centerline pts in ego frame)
         self.progress_reward = self.sim.progress_reward_tensor().to_torch()  # [W, 1]
+        self.velocity_reward = self.sim.velocity_reward_tensor().to_torch()  # [W, 1] km/h
         self.boundary_penalty = self.sim.boundary_penalty_tensor().to_torch()  # [W, 1]
         self.action_divergence_penalty = (
             self.sim.action_divergence_penalty_tensor().to_torch()
         )  # [W, 1]
+        self.action_magnitude_penalty = (
+            self.sim.action_magnitude_penalty_tensor().to_torch()
+        )  # [W, 1]
         self.cone_collision_penalty = (
             self.sim.cone_collision_penalty_tensor().to_torch()
         )  # [W, 1]
+        self.finish_reward = self.sim.finish_reward_tensor().to_torch()  # [W, 1]
         self.step_limit_reached = self.sim.step_limit_reached_tensor().to_torch()
         self.laps_complete = self.sim.laps_complete_tensor().to_torch()
         self.out_of_bounds = self.sim.out_of_bounds_tensor().to_torch()
@@ -125,13 +130,16 @@ class RacingEnv:
         self._frame_renderers: dict = {}
 
     def reward_terms(self) -> torch.Tensor:
-        """Per-term simulator measurements ``[num_worlds, 4]`` (progress, boundary, action_divergence, cone_collision)."""
+        """Per-term simulator measurements ``[num_worlds, 7]``."""
         return torch.cat(
             (
                 self.progress_reward,
+                self.velocity_reward,
                 self.boundary_penalty,
                 self.action_divergence_penalty,
+                self.action_magnitude_penalty,
                 self.cone_collision_penalty,
+                self.finish_reward,
             ),
             dim=-1,
         )
@@ -196,7 +204,7 @@ class RacingEnv:
         if obs.is_cuda:
             torch.cuda.synchronize()
             obs = obs.cpu()
-        obs_np = obs.numpy()  # [10, 4]
+        obs_np = obs.numpy()  # [20, 4]
 
         valid = obs_np[:, 2] > 0.0
         if not valid.any():

@@ -9,7 +9,9 @@ set(SIMULATOR_SRCS
     rewards/progress.hpp
     rewards/boundary.hpp
     rewards/cone_collision.hpp
+    rewards/finish.hpp
     rewards/aggregate.hpp
+    dones/lap_progress.hpp
     dones/types.hpp
     dones/step_limit.hpp
     dones/sync.hpp

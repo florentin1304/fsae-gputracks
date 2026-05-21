@@ -10,19 +10,25 @@ from hydra.core.config_store import ConfigStore
 @dataclass
 class RewardWeightsConfig:
     # Sparse
-    boundary: float = -100.0
+    boundary: float = -500.0
 
     # Dense
-    progress: float = 1.0
-    action_divergence: float = -0.1
-    cone_collision: float = -0.2
+    progress: float = 2.0
+    velocity: float = 0.01  # raw term is forward speed in km/h
+    action_divergence: float = 0.5
+    action_magnitude: float = 0.1
+    cone_collision: float = -0.5
+    finish: float = 200.0  # fixed bonus when target laps are completed
 
-    def as_sequence(self) -> tuple[float, float, float, float]:
+    def as_sequence(self) -> tuple[float, float, float, float, float, float, float]:
         return (
             self.progress,
+            self.velocity,
             self.boundary,
             self.action_divergence,
+            self.action_magnitude,
             self.cone_collision,
+            self.finish,
         )
 
 

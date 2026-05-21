@@ -2,6 +2,7 @@
 
 #include "movement.hpp"
 #include "out_of_bounds.hpp"
+#include "../dones/lap_progress.hpp"
 #include "../sim.hpp"
 #include <madrona/registry.hpp>
 #include <madrona/taskgraph_builder.hpp>
@@ -32,8 +33,11 @@ inline void buildStateTaskGraph(madrona::TaskGraphBuilder &builder)
     auto move_node = builder.addToGraph<madrona::ParallelForNode<Engine, movementSystem,
         Action, Position, Velocity, Heading, AngularVelocity, BicycleModelState>>({});
 
-    builder.addToGraph<madrona::ParallelForNode<Engine, outOfBoundsSystem,
+    auto oob_node = builder.addToGraph<madrona::ParallelForNode<Engine, outOfBoundsSystem,
         Position, OutOfBounds>>({ move_node });
+
+    builder.addToGraph<madrona::ParallelForNode<Engine, lapProgressSystem,
+        Position, LapProgressState, LapCount, LapsComplete>>({ oob_node });
 }
 
 }

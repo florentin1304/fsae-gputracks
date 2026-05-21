@@ -20,12 +20,15 @@ enum class ExportID : uint32_t {
     Velocity,  // [vx, vy]     float32[2]
     Heading,   // [angle]      float32[1]
     EgoObservation,         // [4]  float32  speed, acceleration, steering, yaw_rate
-    FrontConesObservation,  // [10,4] float32  forward,lateral,dist,side
+    FrontConesObservation,  // [20,4] float32  forward,lateral,dist,side
     CenterlineObservation,  // [50,2] float32  forward,lateral  (next 50 centerline pts)
     ProgressReward,         // [W, 1]  float32  (weighted sum in Python)
+    VelocityReward,         // [W, 1]  float32  forward speed in km/h
     BoundaryPenalty,        // [W, 1]  float32
     ActionDivergencePenalty,// [W, 1]  float32
+    ActionMagnitudePenalty, // [W, 1]  float32
     ConeCollisionPenalty,   // [W, 1]  float32
+    FinishReward,           // [W, 1]  float32
     StepLimitReached,       // [W, 1]  int32   (masked OR in Python)
     LapsComplete,           // [W, 1]  int32
     OutOfBounds,            // [W, 1]  int32
@@ -129,9 +132,13 @@ struct Agent : public madrona::Archetype<
     CurStep,
     CenterlineProgressState,
     ProgressReward,
+    VelocityReward,
     BoundaryPenalty,
     ActionDivergencePenalty,
+    ActionDivergenceState,
+    ActionMagnitudePenalty,
     ConeCollisionPenalty,
+    FinishReward,
     StepLimitReached,
     LapProgressState,
     LapsComplete,

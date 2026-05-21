@@ -10,9 +10,12 @@ import torch.nn as nn
 # Column order matches ``torch.cat`` in :meth:`env.RacingEnv.reward_terms`.
 REWARD_TERM_NAMES: tuple[str, ...] = (
     "progress",
+    "velocity",
     "boundary",
     "action_divergence",
+    "action_magnitude",
     "cone_collision",
+    "finish",
 )
 NUM_REWARD_TERMS = len(REWARD_TERM_NAMES)
 

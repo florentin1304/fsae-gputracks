@@ -20,6 +20,8 @@ inline void applyEpisodeResetSystem(Engine &ctx,
                                     LapProgressState &lap,
                                     LapCount &lap_count,
                                     LapsComplete &laps_complete,
+                                    ActionDivergencePenalty &action_div,
+                                    ActionDivergenceState &action_div_state,
                                     Done &done)
 {
     const bool episode_done = reset.resetNow != 0;
@@ -30,6 +32,8 @@ inline void applyEpisodeResetSystem(Engine &ctx,
         const Sim &sim = ctx.data();
         applySpawnPose(pos, vel, heading, ang_vel, action, model_state, episode_step,
                        cl_progress, sim.startX, sim.startY, sim.startHeading);
+        action_div = ActionDivergencePenalty { 0.f };
+        action_div_state = ActionDivergenceState { 0.f, 0.f };
         resetLapState(lap, lap_count, laps_complete);
     } else {
         done.episodeDone = 0.f;

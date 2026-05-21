@@ -23,7 +23,7 @@ class PolicyNetConfig:
     name: str = "net"
     input: str = "observations"
     layers: list[int] = field(default_factory=lambda: [256, 256, 2])
-    activations: list[str] = field(default_factory=lambda: ["tanh", "tanh", "tanh"])
+    activations: list[str] = field(default_factory=lambda: ["relu", "relu", "tanh"])
 
 
 @dataclass
@@ -31,13 +31,15 @@ class ValueNetConfig:
     name: str = "net"
     input: str = "observations"
     layers: list[int] = field(default_factory=lambda: [256, 256, 1])
-    activations: list[str] = field(default_factory=lambda: ["tanh", "tanh", ""])
+    activations: list[str] = field(default_factory=lambda: ["relu", "relu", ""])
 
 
 @dataclass
 class ModelConfig:
     clip_actions: bool = True
-    initial_log_std: float = math.log(0.10)
+    initial_log_std: float = math.log(0.18)
+    min_log_std: float = math.log(0.02)
+    max_log_std: float = math.log(0.5)
     policy: PolicyNetConfig = field(default_factory=PolicyNetConfig)
     value: ValueNetConfig = field(default_factory=ValueNetConfig)
 
@@ -46,6 +48,8 @@ class ModelConfig:
 class LearningRateSchedulerKwargs:
     kl_threshold: float = 0.02
     lr_factor: float = 1.01
+    min_lr: float = 1e-6
+    max_lr: float = 5e-4
 
 
 @dataclass
@@ -74,30 +78,31 @@ class ExperimentConfig:
 class PPOConfig:
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
     preprocessors: PreprocessorsConfig = field(default_factory=PreprocessorsConfig)
-    rollouts: int = 16
+    rollouts: int = 32
     learning_epochs: int = 3
     mini_batches: int = 8
-    discount_factor: float = 0.99
+    discount_factor: float = 0.999
     gae_lambda: float = 0.95
-    learning_rate: float = 1e-4
-    kl_threshold: float = 0.05
+    learning_rate: float = 3e-4
+    kl_threshold: float = 0.03
     learning_rate_scheduler: Optional[str] = (
         "skrl.resources.schedulers.torch.KLAdaptiveLR"
     )
     learning_rate_scheduler_kwargs: Optional[LearningRateSchedulerKwargs] = \
         LearningRateSchedulerKwargs(
-            kl_threshold=0.015,
-            lr_factor=1.01,
+            kl_threshold=0.02,
+            lr_factor=1.001,
+            min_lr=1e-6,
+            max_lr=5e-4,
         )
     random_timesteps: int = 0
     learning_starts: int = 0
     grad_norm_clip: float = 0.5
-    entropy_loss_scale: float = 0.0
-
+    entropy_loss_scale: float = -0.003
 
 @dataclass
 class TrainerConfig:
-    timesteps: int = 100_000
+    timesteps: int = 250_000
     headless: bool = True
 
 
@@ -105,8 +110,8 @@ class TrainerConfig:
 class VideoConfig:
     enabled: bool = True
     run_name: str = ""
-    record_every: int = 10_000
-    record_length: int = 500
+    record_every: int = 25_000
+    record_length: int = 1000
     record_fps: int = 20
 
 
@@ -150,7 +155,9 @@ def register_rl_configs(cs: ConfigStore) -> None:
             learning_rate_scheduler="skrl.resources.schedulers.torch.KLAdaptiveLR",
             learning_rate_scheduler_kwargs=LearningRateSchedulerKwargs(
                 kl_threshold=0.02,
-                lr_factor=1.01,
+                lr_factor=1.001,
+                min_lr=1e-6,
+                max_lr=1e-3,
             ),
         ),
         package="rl.ppo",

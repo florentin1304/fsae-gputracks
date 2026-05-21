@@ -6,7 +6,7 @@ namespace madsimple {
 
 class Engine;
 
-// Task-graph join after step-limit and lap-progress done terms are computed.
+// Task-graph join after step-limit is computed (lap progress runs in the state graph).
 // OutOfBounds is already updated in the move stage; this system only establishes
 // dependencies before episode reset runs.
 inline void syncDoneTermsSystem(Engine &,

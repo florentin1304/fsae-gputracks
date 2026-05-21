@@ -67,11 +67,15 @@ NB_MODULE(_madrona_fsae_tracks_cpp, m) {
         .def("centerline_observation_tensor",
              &Manager::centerlineObservationTensor)
         .def("progress_reward_tensor", &Manager::progressRewardTensor)
+        .def("velocity_reward_tensor", &Manager::velocityRewardTensor)
         .def("boundary_penalty_tensor", &Manager::boundaryPenaltyTensor)
         .def("action_divergence_penalty_tensor",
              &Manager::actionDivergencePenaltyTensor)
+        .def("action_magnitude_penalty_tensor",
+             &Manager::actionMagnitudePenaltyTensor)
         .def("cone_collision_penalty_tensor",
              &Manager::coneCollisionPenaltyTensor)
+        .def("finish_reward_tensor", &Manager::finishRewardTensor)
         .def("step_limit_reached_tensor", &Manager::stepLimitReachedTensor)
         .def("laps_complete_tensor", &Manager::lapsCompleteTensor)
         .def("out_of_bounds_tensor", &Manager::outOfBoundsTensor)

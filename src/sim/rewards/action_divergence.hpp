@@ -13,16 +13,16 @@ class Engine;
 // Reward is negative: -( |steer_t - steer_{t-1}| + |accel_t - accel_{t-1}| )
 inline void actionDivergencePenaltySystem(Engine &,
                                          const Action &action,
-                                         ActionDivergencePenalty &out)
+                                         ActionDivergencePenalty &penalty,
+                                         ActionDivergenceState &state)
 {
-    const float dsteer = fabsf(action.steering - out.prev_steering);
-    const float daccel = fabsf(action.acceleration - out.prev_acceleration);
+    const float dsteer = fabsf(action.steering - state.prev_steering);
+    const float daccel = fabsf(action.acceleration - state.prev_acceleration);
 
-    out.r = dsteer + daccel;
+    penalty.r = -(dsteer + daccel);
 
-    // Update for next frame.
-    out.prev_steering = action.steering;
-    out.prev_acceleration = action.acceleration;
+    state.prev_steering = action.steering;
+    state.prev_acceleration = action.acceleration;
 }
 
 }
