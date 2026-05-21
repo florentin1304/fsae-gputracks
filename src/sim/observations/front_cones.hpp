@@ -19,7 +19,7 @@ inline void frontConesObservationSystem(Engine &ctx,
         out.cones[i][0] = 0.f;
         out.cones[i][1] = 0.f;
         out.cones[i][2] = 0.f;
-        out.cones[i][3] = 0.f;
+        out.cones[i][3] = kConeObsCategoryUnknown;
     }
 
     const Sim &sim = ctx.data();
@@ -39,12 +39,12 @@ inline void frontConesObservationSystem(Engine &ctx,
     struct FrontConePayload {
         float forward;
         float lateral;
-        float side;  // -1 left boundary, +1 right (not used for ordering)
+        float category;
     };
 
     utils::TopKSmallest<FrontConePayload, kObsFrontConeCount> nearest;
 
-    auto consider = [&](const Cone *cones, int32_t count, float side) {
+    auto consider = [&](const Cone *cones, int32_t count, float boundary_category) {
         for (int32_t i = 0; i < count; ++i) {
             float dx = cones[i].x - pos.x;
             float dy = cones[i].y - pos.y;
@@ -57,12 +57,15 @@ inline void frontConesObservationSystem(Engine &ctx,
                 continue;
             }
             float lateral = dx * lx + dy * ly;
-            nearest.offer(FrontConePayload { forward, lateral, side }, dist);
+            const float category = (i < 2)
+                ? kConeObsCategoryOrange
+                : boundary_category;
+            nearest.offer(FrontConePayload { forward, lateral, category }, dist);
         }
     };
 
-    consider(lc.cones, lc.count, -1.f);
-    consider(rc.cones, rc.count, 1.f);
+    consider(lc.cones, lc.count, kConeObsCategoryLeft);
+    consider(rc.cones, rc.count, kConeObsCategoryRight);
 
     if (nearest.empty()) {
         return;
@@ -75,7 +78,7 @@ inline void frontConesObservationSystem(Engine &ctx,
         out.cones[k][0] = p.forward;
         out.cones[k][1] = p.lateral;
         out.cones[k][2] = nearest.sort_key(k);
-        out.cones[k][3] = p.side;
+        out.cones[k][3] = p.category;
     }
 }
 

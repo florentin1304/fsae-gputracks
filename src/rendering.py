@@ -28,11 +28,59 @@ import numpy as np
 _BG = "#0b1b2b"
 _CONE_LEFT = "#2f80ed"
 _CONE_RIGHT = "#f2c94c"
+_CONE_ORANGE = "#e67e22"
+_CONE_UNKNOWN = "#6a7a8a"
 _CENTERLINE = "#ffffff"
 _CHECKPOINT_MID = "#eb5757"
 _CHECKPOINT_START = "#27ae60"
 _EGO = "#f2994a"
 _EGO_HEAD_LEN = 3.0  # meters, same arrow length as track.py preview
+
+# Cone observation categories (mirrors C++ ConeObsCategory / rl.cone_category).
+CONE_CATEGORY_UNKNOWN = 0
+CONE_CATEGORY_LEFT = 1
+CONE_CATEGORY_RIGHT = 2
+CONE_CATEGORY_ORANGE = 3
+
+
+def cone_color_from_category(cat: float) -> str:
+    """Map category int to matplotlib/pygame hex color."""
+    c = int(round(float(cat)))
+    if c == CONE_CATEGORY_ORANGE:
+        return _CONE_ORANGE
+    if c == CONE_CATEGORY_LEFT:
+        return _CONE_LEFT
+    if c == CONE_CATEGORY_RIGHT:
+        return _CONE_RIGHT
+    return _CONE_UNKNOWN
+
+
+def _scatter_track_cones_ax(ax: Any, track: dict[str, np.ndarray], *, s: int = 8, zorder: int = 2) -> None:
+    """Draw track cones: first two per side orange, remainder blue/yellow."""
+    if "cones_left" in track:
+        cl = track["cones_left"]
+        if len(cl) > 2:
+            ax.scatter(cl[2:, 0], cl[2:, 1], s=s, c=_CONE_LEFT, zorder=zorder)
+        n = min(2, len(cl))
+        if n > 0:
+            ax.scatter(cl[:n, 0], cl[:n, 1], s=s, c=_CONE_ORANGE, zorder=zorder + 1)
+    if "cones_right" in track:
+        cr = track["cones_right"]
+        if len(cr) > 2:
+            ax.scatter(cr[2:, 0], cr[2:, 1], s=s, c=_CONE_RIGHT, zorder=zorder)
+        n = min(2, len(cr))
+        if n > 0:
+            ax.scatter(cr[:n, 0], cr[:n, 1], s=s, c=_CONE_ORANGE, zorder=zorder + 1)
+
+
+def _observed_cones_xy_categories(cones: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Split Nx2 or Nx3 observed-cone array into xy and per-cone category."""
+    if cones.ndim != 2 or cones.shape[0] == 0:
+        return np.zeros((0, 2), dtype=np.float64), np.zeros(0, dtype=np.float64)
+    if cones.shape[1] >= 3:
+        return cones[:, :2].astype(np.float64), cones[:, 2].astype(np.float64)
+    return cones[:, :2].astype(np.float64), np.zeros(cones.shape[0], dtype=np.float64)
+
 
 # --- Ego footprint (meters) --------------------------------------------------
 # The simulator state is referenced at the rear axle (see kinematic bicycle model).
@@ -364,6 +412,7 @@ class RealtimeTrackRenderer:
         bg = pygame.Color(_BG)
         c_left = pygame.Color(_CONE_LEFT)
         c_right = pygame.Color(_CONE_RIGHT)
+        c_orange = pygame.Color(_CONE_ORANGE)
         c_line = (255, 255, 255)
         c_mid = pygame.Color(_CHECKPOINT_MID)
         c_start = pygame.Color(_CHECKPOINT_START)
@@ -382,9 +431,15 @@ class RealtimeTrackRenderer:
             screen.fill(bg)
 
             for i in range(len(self._cone_l)):
-                pygame.draw.circle(screen, c_left, (int(self._cone_l[i, 0]), int(self._cone_l[i, 1])), cone_radius)
+                col = c_orange if i < 2 else c_left
+                pygame.draw.circle(
+                    screen, col, (int(self._cone_l[i, 0]), int(self._cone_l[i, 1])), cone_radius
+                )
             for i in range(len(self._cone_r)):
-                pygame.draw.circle(screen, c_right, (int(self._cone_r[i, 0]), int(self._cone_r[i, 1])), cone_radius)
+                col = c_orange if i < 2 else c_right
+                pygame.draw.circle(
+                    screen, col, (int(self._cone_r[i, 0]), int(self._cone_r[i, 1])), cone_radius
+                )
 
             if len(self._center_scr) >= 2:
                 _draw_centerline_pygame(screen, c_line, self._center_scr, width=1)
@@ -449,8 +504,9 @@ class RealtimeTrackRenderer:
                 pygame.draw.polygon(screen, (255, 255, 255), [p1, p2, p3], 0)
 
             if self._obs_cones is not None:
-                cones_world = self._obs_cones()
-                if cones_world is not None and len(cones_world) > 0:
+                cones_raw = self._obs_cones()
+                if cones_raw is not None and len(cones_raw) > 0:
+                    cones_world, cats = _observed_cones_xy_categories(np.asarray(cones_raw))
                     cones_scr = _world_to_screen(
                         cones_world,
                         self._xmin, self._xmax, self._ymin, self._ymax,
@@ -460,7 +516,8 @@ class RealtimeTrackRenderer:
                     for i in range(len(cones_scr)):
                         px_c, py_c = int(cones_scr[i, 0]), int(cones_scr[i, 1])
                         pygame.draw.rect(
-                            screen, (255, 255, 255),
+                            screen,
+                            pygame.Color(cone_color_from_category(cats[i])),
                             pygame.Rect(px_c - hs, py_c - hs, 2 * hs, 2 * hs),
                             2,
                         )
@@ -555,10 +612,7 @@ class MplTrackRenderer:
         ax.set_yticks([])
         ax.set_title(self._title, color="white", fontsize=9)
         tr = self._track
-        if "cones_left" in tr:
-            ax.scatter(tr["cones_left"][:, 0], tr["cones_left"][:, 1], s=8, c=_CONE_LEFT, zorder=2)
-        if "cones_right" in tr:
-            ax.scatter(tr["cones_right"][:, 0], tr["cones_right"][:, 1], s=8, c=_CONE_RIGHT, zorder=2)
+        _scatter_track_cones_ax(ax, tr, s=8, zorder=2)
         if "centerline" in tr:
             ax.plot(
                 tr["centerline"][:, 0],
@@ -623,9 +677,11 @@ class MplTrackRenderer:
                 (x + _EGO_HEAD_LEN * math.cos(th), y + _EGO_HEAD_LEN * math.sin(th)),
             )
             if self._obs_cones is not None:
-                cones = self._obs_cones()
-                if cones is not None and len(cones) > 0:
-                    obs_scatter.set_offsets(cones)
+                cones_raw = self._obs_cones()
+                if cones_raw is not None and len(cones_raw) > 0:
+                    xy, cats = _observed_cones_xy_categories(np.asarray(cones_raw))
+                    obs_scatter.set_offsets(xy)
+                    obs_scatter.set_edgecolors([cone_color_from_category(c) for c in cats])
                     obs_scatter.set_visible(True)
                 else:
                     obs_scatter.set_visible(False)
@@ -734,36 +790,8 @@ class FrameRenderer:
         ax_speed.set_title("Speed", fontsize=7, pad=2)
         ax_speed.grid(True, alpha=0.2, color="#6a7a8a")
 
-        if "cones_left" in track:
-            ax_map.scatter(
-                track["cones_left"][:, 0],
-                track["cones_left"][:, 1],
-                s=8,
-                c=_CONE_LEFT,
-                zorder=2,
-            )
-            ax_ego.scatter(
-                track["cones_left"][:, 0],
-                track["cones_left"][:, 1],
-                s=10,
-                c=_CONE_LEFT,
-                zorder=2,
-            )
-        if "cones_right" in track:
-            ax_map.scatter(
-                track["cones_right"][:, 0],
-                track["cones_right"][:, 1],
-                s=8,
-                c=_CONE_RIGHT,
-                zorder=2,
-            )
-            ax_ego.scatter(
-                track["cones_right"][:, 0],
-                track["cones_right"][:, 1],
-                s=10,
-                c=_CONE_RIGHT,
-                zorder=2,
-            )
+        _scatter_track_cones_ax(ax_map, track, s=8, zorder=2)
+        _scatter_track_cones_ax(ax_ego, track, s=10, zorder=2)
         if "centerline" in track:
             cl = track["centerline"]
             ax_map.plot(cl[:, 0], cl[:, 1], lw=1.0, ls="--", c=_CENTERLINE, alpha=0.9, zorder=1)
@@ -910,8 +938,8 @@ class FrameRenderer:
         Parameters
         ----------
         observed_cones
-            Nx2 float64 array of world-frame (x, y) positions of cones currently
-            visible to the policy.  Pass ``None`` or an empty array to show none.
+            Nx3 float64 array of world-frame (x, y, category) for cones currently
+            visible to the policy (Nx2 xy-only accepted).  Pass ``None`` or empty to hide.
         action_steer, action_accel
             Policy commands in ``[-1, 1]`` (steering, longitudinal), same order as
             the simulator action tensor.
@@ -939,7 +967,9 @@ class FrameRenderer:
         self._ax_ego.set_ylim(y - z, y + z)
 
         if observed_cones is not None and len(observed_cones) > 0:
-            self._obs_scatter_panel.set_offsets(observed_cones.reshape(-1, 2))
+            xy, cats = _observed_cones_xy_categories(np.asarray(observed_cones))
+            self._obs_scatter_panel.set_offsets(xy)
+            self._obs_scatter_panel.set_edgecolors([cone_color_from_category(c) for c in cats])
             self._obs_scatter_panel.set_visible(True)
         else:
             self._obs_scatter_panel.set_visible(False)

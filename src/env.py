@@ -103,7 +103,7 @@ class RacingEnv:
         self.ego_obs = self.sim.ego_observation_tensor().to_torch()  # [W, 4]  speed, acceleration, steering, yaw_rate
         self.front_cones_obs = (
             self.sim.front_cones_observation_tensor().to_torch()
-        )  # [W, 20, 4]  forward, lateral, distance, side
+        )  # [W, 24, 4]  forward, lateral, distance, category
         self.centerline_obs = (
             self.sim.centerline_observation_tensor().to_torch()
         )  # [W, 50, 2]  forward, lateral  (next 50 centerline pts in ego frame)
@@ -191,12 +191,12 @@ class RacingEnv:
             lc = lc.cpu()
         return int(lc.numpy().reshape(-1)[0])
 
-    def _observed_cone_world(self, widx: int):
-        """Return an Nx2 float64 array of observed-cone world positions for world *widx*.
+    def _observed_cones(self, widx: int):
+        """Return an Nx3 float64 array of observed cones for world *widx*: x, y, category.
 
-        Each cone in ``front_cones_obs[widx]`` encodes ``[forward, lateral, dist, side]``
+        Each cone in ``front_cones_obs[widx]`` encodes ``[forward, lateral, dist, category]``
         in the ego frame (forward along heading, lateral positive = left).  Slots with
-        ``dist == 0`` are padding and are excluded.
+        ``dist == 0`` are padding and are excluded.  Category: 0 unknown, 1 left, 2 right, 3 orange.
         """
         import numpy as np
 
@@ -204,14 +204,15 @@ class RacingEnv:
         if obs.is_cuda:
             torch.cuda.synchronize()
             obs = obs.cpu()
-        obs_np = obs.numpy()  # [20, 4]
+        obs_np = obs.numpy()  # [24, 4]
 
         valid = obs_np[:, 2] > 0.0
         if not valid.any():
-            return np.zeros((0, 2), dtype=np.float64)
+            return np.zeros((0, 3), dtype=np.float64)
 
         fwd = obs_np[valid, 0]
         lat = obs_np[valid, 1]
+        cats = obs_np[valid, 3]
 
         p = self.positions[widx].detach()
         if p.is_cuda:
@@ -230,7 +231,7 @@ class RacingEnv:
         c, s = math.cos(angle), math.sin(angle)
         world_x = px + fwd * c - lat * s
         world_y = py + fwd * s + lat * c
-        return np.stack([world_x, world_y], axis=1).astype(np.float64)
+        return np.stack([world_x, world_y, cats], axis=1).astype(np.float64)
 
     def render_frame(
         self,
@@ -293,7 +294,7 @@ class RacingEnv:
             h = h.cpu()
         heading = float(h.numpy().reshape(-1)[0])
 
-        observed_cones = self._observed_cone_world(widx)
+        observed_cones = self._observed_cones(widx)
 
         a = self.actions[widx].detach()
         if a.is_cuda:
@@ -397,7 +398,7 @@ class RacingEnv:
             return float(h.numpy().reshape(-1)[0])
 
         def obs_cones():
-            return self._observed_cone_world(widx)
+            return self._observed_cones(widx)
 
         def lap_count() -> int:
             return self._lap_count(widx)

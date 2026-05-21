@@ -14,6 +14,19 @@ static constexpr float kObsConeNearRangeM = 3.f;
 // At ~0.1 m centerline spacing this covers the next ~5 m of the track.
 static constexpr int32_t kObsCenterlinePoints = 50;
 
+// Cone category stored in FrontConesObservation slot [3] (RL one-hot encodes in Python).
+enum class ConeObsCategory : int32_t {
+    Unknown = 0,
+    Left    = 1,
+    Right   = 2,
+    Orange  = 3,
+};
+
+static constexpr float kConeObsCategoryUnknown = 0.f;
+static constexpr float kConeObsCategoryLeft     = 1.f;
+static constexpr float kConeObsCategoryRight    = 2.f;
+static constexpr float kConeObsCategoryOrange   = 3.f;
+
 // Pure ego-frame state: scalar speed, last applied controls, and yaw rate.
 struct EgoObservation {
     float speed;
@@ -32,7 +45,7 @@ struct CenterlineObservation {
 
 // Closest cones within range and/or ahead of the vehicle, in the car frame.
 // Per cone: forward (m along heading), lateral (m, + = left of heading),
-// distance (m), side (-1 = left boundary, +1 = right boundary, 0 = unused slot).
+// distance (m), category (ConeObsCategory as float; 0 = unused slot).
 struct FrontConesObservation {
     float cones[kObsFrontConeCount][4];
 };

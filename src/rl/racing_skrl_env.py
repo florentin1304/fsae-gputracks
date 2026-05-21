@@ -12,12 +12,13 @@ from skrl.envs.wrappers.torch.base import Wrapper
 from skrl.utils.spaces.torch import flatten_tensorized_space, tensorize_space, unflatten_tensorized_space
 
 from env import RacingEnv
+from .cone_category import one_hot_cone_categories
 from .done import DoneManager
 from .reward import RewardManager
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
-OBS_DIM = 4 + 24 * 4 + 50 * 2
+OBS_DIM = 4 + 24 * 7 + 50 * 2
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_TRACKS_DIR = os.path.join(_REPO_ROOT, "data", "tracks")
@@ -87,7 +88,8 @@ class RacingMadronaTorchEnv:
 
     def _obs_tensor(self) -> torch.Tensor:
         ego = self._race.ego_obs
-        fc = self._race.front_cones_obs.reshape(self.num_envs, -1)
+        fc = self._race.front_cones_obs.view(self.num_envs, 24, 4)
+        fc = one_hot_cone_categories(fc).reshape(self.num_envs, -1)
         cl = self._race.centerline_obs.reshape(self.num_envs, -1)
         return torch.cat([ego, fc, cl], dim=-1).detach()
 

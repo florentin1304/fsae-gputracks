@@ -110,7 +110,7 @@ class TrainerConfig:
 class VideoConfig:
     enabled: bool = True
     run_name: str = ""
-    record_every: int = 25_000
+    record_every: int = 5_000
     record_length: int = 1000
     record_fps: int = 20
 

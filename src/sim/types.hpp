@@ -20,7 +20,7 @@ enum class ExportID : uint32_t {
     Velocity,  // [vx, vy]     float32[2]
     Heading,   // [angle]      float32[1]
     EgoObservation,         // [4]  float32  speed, acceleration, steering, yaw_rate
-    FrontConesObservation,  // [20,4] float32  forward,lateral,dist,side
+    FrontConesObservation,  // [24,4] float32  forward,lateral,dist,category
     CenterlineObservation,  // [50,2] float32  forward,lateral  (next 50 centerline pts)
     ProgressReward,         // [W, 1]  float32  (weighted sum in Python)
     VelocityReward,         // [W, 1]  float32  forward speed in km/h
