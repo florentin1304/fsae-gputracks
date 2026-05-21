@@ -13,7 +13,7 @@ class SimConfig:
     _target_: str = "rl.racing_skrl_env.RacingMadronaTorchEnv"
     num_envs: int = 2048
     tracks_dir: Optional[str] = None
-    max_episode_length: int = 600
+    max_episode_length: int = 2000
     target_laps: int = 2
     gpu_sim: bool = True
     gpu_id: int = 0

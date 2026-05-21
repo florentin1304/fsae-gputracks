@@ -16,6 +16,8 @@ Examples:
     python scripts/train_skrl_ppo.py sim=gpu rl.trainer.timesteps=4096
     python scripts/train_skrl_ppo.py sim.num_envs=8 sim.gpu_sim=true rl/video=enabled
     python scripts/train_skrl_ppo.py rl/ppo=kl_adaptive rl.ppo.learning_rate=3e-5
+    python scripts/train_skrl_ppo.py rl/ppo=with_preprocessors
+    python scripts/train_skrl_ppo.py rl.ppo.preprocessors.observation=true rl.ppo.preprocessors.value=true
 """
 # CUDA_HOME=/usr/local/cuda bash scripts/rebuild.sh
 
@@ -56,6 +58,7 @@ def main(cfg: TrainConfig) -> None:
     from skrl.utils.model_instantiators.torch import deterministic_model, gaussian_model
 
     from rl.racing_skrl_env import RacingSkrlTorchWrapper
+    from rl.skrl_setup import apply_ppo_preprocessors
     from rl.wrappers import VideoRecordingWrapper
 
     run_dir = HydraConfig.get().runtime.output_dir
@@ -128,6 +131,15 @@ def main(cfg: TrainConfig) -> None:
     sched_kw = agent_cfg.pop("learning_rate_scheduler_kwargs", None)
     if sched_kw is not None:
         agent_cfg["learning_rate_scheduler_kwargs"] = sched_kw
+
+    preprocessors = agent_cfg.pop("preprocessors", {})
+    apply_ppo_preprocessors(
+        agent_cfg,
+        preprocessors=preprocessors,
+        observation_space=env.observation_space,
+        state_space=env.state_space,
+        device=device,
+    )
 
     memory = RandomMemory(
         memory_size=agent_cfg["rollouts"],

@@ -1,7 +1,8 @@
 """Reinforcement-learning settings (SKRL PPO, networks, trainer, logging).
 
-Hydra presets use slash syntax (e.g. ``rl/ppo=kl_adaptive``, ``rl/video=enabled``);
-field overrides use dots (e.g. ``rl.ppo.learning_rate=3e-5``).
+Hydra presets use slash syntax (e.g. ``rl/ppo=kl_adaptive``, ``rl/ppo=with_preprocessors``,
+``rl/video=enabled``); field overrides use dots (e.g. ``rl.ppo.learning_rate=3e-5``,
+``rl.ppo.preprocessors.observation=true``).
 """
 
 from __future__ import annotations
@@ -48,6 +49,15 @@ class LearningRateSchedulerKwargs:
 
 
 @dataclass
+class PreprocessorsConfig:
+    """SKRL RunningStandardScaler toggles (obs / privileged state / value targets)."""
+
+    observation: bool = True
+    state: bool = True
+    value: bool = True
+
+
+@dataclass
 class ExperimentConfig:
     """SKRL experiment logging (TensorBoard + checkpoints under the Hydra run dir)."""
 
@@ -63,6 +73,7 @@ class ExperimentConfig:
 @dataclass
 class PPOConfig:
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
+    preprocessors: PreprocessorsConfig = field(default_factory=PreprocessorsConfig)
     rollouts: int = 16
     learning_epochs: int = 3
     mini_batches: int = 8
@@ -140,6 +151,18 @@ def register_rl_configs(cs: ConfigStore) -> None:
             learning_rate_scheduler_kwargs=LearningRateSchedulerKwargs(
                 kl_threshold=0.02,
                 lr_factor=1.01,
+            ),
+        ),
+        package="rl.ppo",
+    )
+    cs.store(
+        group="rl/ppo",
+        name="with_preprocessors",
+        node=PPOConfig(
+            preprocessors=PreprocessorsConfig(
+                observation=True,
+                state=True,
+                value=True,
             ),
         ),
         package="rl.ppo",
