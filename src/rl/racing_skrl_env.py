@@ -12,8 +12,8 @@ from skrl.envs.wrappers.torch.base import Wrapper
 from skrl.utils.spaces.torch import flatten_tensorized_space, tensorize_space, unflatten_tensorized_space
 
 from env import RacingEnv
-from .done import MaskedDone
-from .reward import WeightedReward
+from .done import DoneManager
+from .reward import RewardManager
 
 __all__ = ["OBS_DIM", "RacingMadronaTorchEnv", "RacingSkrlTorchWrapper"]
 
@@ -66,10 +66,10 @@ class RacingMadronaTorchEnv:
 
         dev = self._race.actions.device
         self.device = dev if isinstance(dev, torch.device) else torch.device(str(dev))
-        self._reward = WeightedReward.from_sequence(
-            reward_weights, device=self.device
+        self._rewards = RewardManager.from_sequence(
+            reward_weights, num_envs=num_envs, device=self.device
         )
-        self._done = MaskedDone.from_bools(done_bools, device=self.device)
+        self._dones = DoneManager.from_bools(done_bools, device=self.device)
 
         self.single_observation_space = gym.spaces.Box(
             low=-float("inf"),
@@ -102,6 +102,8 @@ class RacingMadronaTorchEnv:
         self._race.force_reset[:, 0] = 1
         self._race.apply_reset()
         self._race.compute_observations()
+        self._rewards.reset()
+        self._dones.reset()
         return self._obs_tensor(), {}
 
     def step_tensor(
@@ -116,20 +118,32 @@ class RacingMadronaTorchEnv:
         self._race.step_state()
         self._race.compute_rewards()
         reward_terms = self._race.reward_terms()
-        rewards = self._reward(reward_terms)
+        rewards, episode_info = self._rewards(reward_terms)
 
         self._race.evaluate_dones()
         done_terms = self._race.done_terms()
-        terminated, truncated = self._done(done_terms)
-        self._race.set_reset_mask(self._done.should_reset(done_terms))
-        self._race.apply_reset()
+        terminated, truncated = self._dones(done_terms)
+        done = terminated | truncated
+
+        if done.any():
+            self._rewards.reset(done)
+            self._race.set_reset_mask(self._dones.should_reset(done_terms))
+            self._race.apply_reset()
+
         self._race.compute_observations()
 
         obs = self._obs_tensor().clone()
-        return obs, rewards, terminated.detach(), truncated.detach(), {}
+        return obs, rewards, terminated.detach(), truncated.detach(), {"episode": episode_info}
 
     def render_frame(self, world: int = 0, width: int = 640, height: int = 640):
         return self._race.render_frame(world=world, width=width, height=height)
+
+    def flush_metrics(self, *, include_dones: bool = False) -> list[tuple[str, float]]:
+        """Pending episodic rewards; optional done mix (percent) for the collection period."""
+        logs = self._rewards.flush()
+        if include_dones:
+            logs.extend(self._dones.flush())
+        return logs
 
     def close(self) -> None:
         self._race.close()
@@ -198,6 +212,9 @@ class RacingSkrlTorchWrapper(Wrapper):
             return self._env.render_frame(world=0)
         except Exception:
             return None
+
+    def flush_metrics(self, *, include_dones: bool = False) -> list[tuple[str, float]]:
+        return self._env.flush_metrics(include_dones=include_dones)
 
     def close(self) -> None:
         self._env.close()

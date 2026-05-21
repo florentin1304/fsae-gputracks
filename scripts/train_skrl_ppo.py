@@ -51,7 +51,7 @@ def main(cfg: TrainConfig) -> None:
 
     from skrl.agents.torch.ppo import PPO
     from skrl.memories.torch import RandomMemory
-    from skrl.trainers.torch import SequentialTrainer
+    from rl.trainers import LoggingSequentialTrainer
     from skrl.utils import set_seed
     from skrl.utils.model_instantiators.torch import deterministic_model, gaussian_model
 
@@ -145,7 +145,7 @@ def main(cfg: TrainConfig) -> None:
         cfg=agent_cfg,
     )
 
-    trainer = SequentialTrainer(
+    trainer = LoggingSequentialTrainer(
         env=env,
         agents=agent,
         cfg=OmegaConf.to_container(cfg.rl.trainer, resolve=True),

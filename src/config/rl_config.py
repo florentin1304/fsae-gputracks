@@ -68,7 +68,7 @@ class PPOConfig:
     mini_batches: int = 8
     discount_factor: float = 0.99
     gae_lambda: float = 0.95
-    learning_rate: float = 3e-5
+    learning_rate: float = 1e-4
     kl_threshold: float = 0.05
     learning_rate_scheduler: Optional[str] = (
         "skrl.resources.schedulers.torch.KLAdaptiveLR"
